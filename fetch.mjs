@@ -6,6 +6,7 @@
 //   node fetch.mjs list               print every event on frsim with its id
 //   node fetch.mjs --fresh            ignore the cache and re-download every profile
 //   node fetch.mjs --max=8000         how many driver profiles to crawl at most (default 6000)
+//   node fetch.mjs --hot-age=0        re-download everyone in a current event now (default: after 6 hours)
 //
 // Every driver is found by starting from everyone in an event and following the teammates and
 // opponents in each profile's latest matches, until no new names turn up.
@@ -23,6 +24,7 @@ const DRIVERS_FILE = join(HERE, "drivers.txt");
 const args = process.argv.slice(2);
 const FRESH = args.includes("--fresh");
 const MAX = +(args.find((a) => a.startsWith("--max="))?.slice(6) || 6000);
+const HOT_AGE = +(args.find((a) => a.startsWith("--hot-age="))?.slice(10) ?? 6);
 const now = Date.now(), DAY = 864e5, HOUR = 36e5;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(CACHE, { recursive: true });
@@ -160,7 +162,7 @@ history.forEach((h) => { h.rankings.forEach((r) => !r.bot && seeds.add(r.name));
 events.forEach((e) => { e.entrants.forEach((t) => t.members.forEach((m) => seeds.add(m))); e.divisions.forEach((d) => d.drivers.forEach((n) => seeds.add(n))); });
 
 const profCache = readJSON("profiles.json", {});
-const stale = (n) => FRESH || !profCache[n] || profCache[n].v !== 2 || now - profCache[n]._t > (hot.has(n) ? 6 * HOUR : 3 * DAY);
+const stale = (n) => FRESH || !profCache[n] || profCache[n].v !== 2 || now - profCache[n]._t > (hot.has(n) ? HOT_AGE * HOUR : 3 * DAY);
 const neighbours = (p) => (p?.v === 2 ? p.recent || [] : []).flatMap((m) => [...(m[4] || []), ...(m[5] || [])]);
 const seen = new Set(), queue = [];
 const enqueue = (n) => { if (n && !seen.has(n) && seen.size < MAX) { seen.add(n); queue.push(n); } };
