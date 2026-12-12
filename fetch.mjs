@@ -7,6 +7,8 @@
 //   node fetch.mjs --fresh            ignore the cache and re-download every profile
 //   node fetch.mjs --max=8000         how many driver profiles to crawl at most (default 6000)
 //   node fetch.mjs --hot-age=0        re-download everyone in a current event now (default: after 6 hours)
+//   node fetch.mjs --live             quick update: only events and the drivers in live/upcoming events
+//                                     (their newest games); everyone else is kept from the last pull
 //
 // Every driver is found by starting from everyone in an event and following the teammates and
 // opponents in each profile's latest matches, until no new names turn up.
@@ -24,12 +26,22 @@ const DRIVERS_FILE = join(HERE, "drivers.txt");
 const args = process.argv.slice(2);
 const FRESH = args.includes("--fresh");
 const MAX = +(args.find((a) => a.startsWith("--max="))?.slice(6) || 6000);
-const HOT_AGE = +(args.find((a) => a.startsWith("--hot-age="))?.slice(10) ?? 6);
+const LIVE = args.includes("--live");
+const HOT_AGE = LIVE ? 0.05 : +(args.find((a) => a.startsWith("--hot-age="))?.slice(10) ?? 6);
 const now = Date.now(), DAY = 864e5, HOUR = 36e5;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(CACHE, { recursive: true });
 const readJSON = (f, d) => { try { return JSON.parse(readFileSync(join(CACHE, f), "utf8")); } catch { return d; } };
 const writeJSON = (f, v) => writeFileSync(join(CACHE, f), JSON.stringify(v));
+const PREV = (() => { try { const t = readFileSync(join(HERE, "data.js"), "utf8"); return JSON.parse(t.slice(t.indexOf("=") + 1, t.lastIndexOf(";"))); } catch { return null; } })();
+if (PREV && !existsSync(join(CACHE, "profiles.json"))) {
+  const pc = {}; for (const [n, p] of Object.entries(PREV.profiles || {})) pc[n] = { ...p, _t: PREV.fetchedAt, v: p.rb ? 3 : 2 };
+  writeFileSync(join(CACHE, "profiles.json"), JSON.stringify(pc));
+}
+if (PREV && !existsSync(join(CACHE, "history.json"))) {
+  const hc = { _v: 2 }; for (const h of PREV.history || []) (hc[h.parentId] ||= []).push(h);
+  writeFileSync(join(CACHE, "history.json"), JSON.stringify(hc));
+}
 const readList = (f) => (existsSync(f) ? readFileSync(f, "utf8").split(/\r?\n/).map((s) => s.trim()).filter(Boolean) : []);
 
 // Returns the JSON, null if frsim says it doesn't exist, or undefined if it couldn't be fetched.
@@ -148,7 +160,7 @@ for (const c of tracked) {
     id: ev.id, name: ev.config.name || c.name, style: ev.config.style, official: !!ev.official,
     status: ev.status, phase: ev.phase, startsAt: ev.config.startsAt || c.startsAt, size: c.size, format: c.format,
     maxTeams: ev.config.maxTeams, quals: ev.config.quals, alliancesN: ev.config.alliances,
-    divisionNames: ev.config.divisions || [], entrants: lightTeams(ev.teams),
+    divisionNames: ev.config.divisions || [], entrants: lightTeams(ev.teams), robotsRule: ev.config.robots || null,
     divisions, rankings: (ev.rankings || []).map(lightRank), qualMatches: (ev.quals || []).map(lightQual),
     alliances: ev.selection?.alliances || [], sel: lightSel(ev), placings: ev.placings || [], champion: ev.champion || null,
     bracket: lightBracket(ev.bracket),
@@ -164,11 +176,12 @@ history.forEach((h) => { h.rankings.forEach((r) => !r.bot && seeds.add(r.name));
 events.forEach((e) => { e.entrants.forEach((t) => t.members.forEach((m) => seeds.add(m))); e.divisions.forEach((d) => d.drivers.forEach((n) => seeds.add(n))); });
 
 const profCache = readJSON("profiles.json", {});
-const stale = (n) => FRESH || !profCache[n] || profCache[n].v !== 2 || now - profCache[n]._t > (hot.has(n) ? HOT_AGE * HOUR : 3 * DAY);
-const neighbours = (p) => (p?.v === 2 ? p.recent || [] : []).flatMap((m) => [...(m[4] || []), ...(m[5] || [])]);
+const stale = (n) => (LIVE && !hot.has(n) ? false : FRESH) || !profCache[n] || profCache[n].v !== 3 || now - profCache[n]._t > (hot.has(n) ? HOT_AGE * HOUR : 3 * DAY);
+const neighbours = (p) => (p?.v >= 2 ? p.recent || [] : []).flatMap((m) => [...(m[4] || []), ...(m[5] || [])]);
 const seen = new Set(), queue = [];
 const enqueue = (n) => { if (n && !seen.has(n) && seen.size < MAX) { seen.add(n); queue.push(n); } };
-seeds.forEach(enqueue);
+if (LIVE) Object.keys(profCache).forEach((n) => !profCache[n].missing && seen.add(n));
+(LIVE ? hot : seeds).forEach((n) => { if (LIVE) { if (!queue.includes(n)) { seen.add(n); queue.push(n); } } else enqueue(n); });
 let downloaded = 0, saveAt = 200, failed = 0;
 const stat = (o) => (o ? [o.games || 0, o.wins || 0, o.losses || 0, o.draws || 0] : [0, 0, 0, 0]);
 async function load(n) {
@@ -177,7 +190,7 @@ async function load(n) {
   downloaded++;
   if (r === undefined) { failed++; return; } // couldn't reach it: try again next run, don't cache
   const p = r?.profile;
-  if (!p) { profCache[n] = { _t: now, v: 2, missing: true }; return; }
+  if (!p) { profCache[n] = { _t: now, v: 3, missing: true }; return; }
   const rr = p.rebuiltRanked?.modes || {};
   const mode = (m) => m && {
     rank: m.rank, rating: m.rating, peakRank: m.peakRank, peakRating: m.peakRating,
@@ -185,14 +198,20 @@ async function load(n) {
     placed: m.placed, bestStreak: m.bestStreak, elo: (m.elo || []).slice(-40),
   };
   const st = p.stats?.rebuilt;
+  // frsim only shows the latest 20 matches, so keep every match we've seen across pulls (newest 150).
+  const fresh = (p.matches?.rebuilt || []).map((m) => [m.at, m.team, m.scored, m.against, m.mates, m.foes, m.ranked ? 1 : 0, m.event ? 1 : 0]);
+  const keep = new Map((profCache[n]?.recent || []).map((m) => [m[0], m]));
+  fresh.forEach((m) => keep.set(m[0], m));
   profCache[n] = {
-    _t: now, v: 2, name: p.name, region: p.region, frcTeam: p.frcTeam, created: p.created, lastOnline: p.lastOnline,
+    _t: now, v: 3, name: p.name, region: p.region, frcTeam: p.frcTeam, created: p.created, lastOnline: p.lastOnline,
     title: p.rebuiltTitle || null,
     ranked: { "1v1": mode(rr["1v1"]), "2v2": mode(rr["2v2"]), "3v3": mode(rr["3v3"]) },
     events: p.events || null,
     awards: (p.awards || []).filter((a) => a.game === "rebuilt").map((a) => ({ name: a.name, kind: a.kind, at: a.at })),
     // [at, robot, scored, against, mates, foes, ranked, event]
-    recent: (p.matches?.rebuilt || []).map((m) => [m.at, m.team, m.scored, m.against, m.mates, m.foes, m.ranked ? 1 : 0, m.event ? 1 : 0]),
+    recent: [...keep.values()].sort((a, b) => b[0] - a[0]).slice(0, 150),
+    // lifetime games on each robot: [team, games]
+    rb: (st?.robots || []).map((r) => [r.team, r.games]),
     // every REBUILT match ever: [games, wins, losses, draws] per type
     st: st ? { solo: stat(st.solo), multi: stat(st.multi), ranked: stat(st.ranked), games: st.games, hours: Math.round((st.seconds || 0) / 360) / 10, high: st.high, fav: st.favourite ? [st.favourite.team, st.favourite.name] : null } : null,
   };
@@ -206,7 +225,7 @@ await Promise.all(Array.from({ length: 3 }, async () => {
     const n = queue[next++];
     const before = downloaded;
     await load(n);
-    neighbours(profCache[n]).forEach(enqueue);
+    if (!LIVE) neighbours(profCache[n]).forEach(enqueue);
     if (next - lastLog >= 250) { lastLog = next; console.log(`  ${next}/${queue.length} drivers checked, ${downloaded} downloaded, ${rateLimited} rate-limit waits`); }
     if (downloaded > before) await sleep(150);
   }
@@ -214,7 +233,8 @@ await Promise.all(Array.from({ length: 3 }, async () => {
 writeJSON("profiles.json", profCache);
 if (failed) console.log(`  ${failed} profiles couldn't be fetched this time; they'll be retried next run`);
 const profiles = {};
-for (const n of seen) if (profCache[n] && !profCache[n].missing) { const { _t, v, ...rest } = profCache[n]; profiles[n] = rest; }
+// data.js keeps the newest 60 matches per driver (150 for drivers in current events and pinned ones) to stay small.
+for (const n of seen) if (profCache[n] && !profCache[n].missing) { const { _t, v, ...rest } = profCache[n]; profiles[n] = { ...rest, recent: (rest.recent || []).slice(0, hot.has(n) ? 150 : 60) }; }
 
 const data = {
   fetchedAt: now, pinned: [...pinned],
@@ -222,4 +242,6 @@ const data = {
   events, history, profiles,
 };
 writeFileSync(join(HERE, "data.js"), "window.SCOUT_DATA=" + JSON.stringify(data) + ";\n");
+// The site polls this small file to know when new data is out.
+writeFileSync(join(HERE, "version.json"), JSON.stringify({ fetchedAt: data.fetchedAt, live: events.some((e) => ["live", "running", "quals", "playoffs", "selection"].includes(e.status)) }));
 console.log(`Wrote data.js: ${(JSON.stringify(data).length / 1048576).toFixed(1)} MB · ${events.length} events · ${history.length} past divisions/events · ${Object.keys(profiles).length} drivers`);

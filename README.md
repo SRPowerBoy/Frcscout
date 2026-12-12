@@ -58,3 +58,9 @@ node fetch.mjs --me "YourName"  # make sure a driver is included
 Then commit and push `data.js` to update the live site.
 
 Unofficial; not affiliated with FRS Simulator or WCP.
+
+## Live updates
+
+`.github/workflows/live.yml` runs `node fetch.mjs --live` every 5 minutes. That pull fetches only the events and the drivers in live or upcoming events, takes a few seconds, and deploys to Pages. A full pull runs once a day. Open pages check `version.json` and reload in place when new data is out. GitHub can start scheduled runs a few minutes late.
+
+The **You** page also has **What to improve**: your biggest score gains compared with the drivers just above you, plus patterns from your recent games. **Match analysis** shows your best and worst games, and games where opponents played below their level, with the robots everyone used. The **Robots** page ranks every robot for you: robot edge + practice effect + your own results on it.

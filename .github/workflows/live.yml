@@ -1,0 +1,73 @@
+# Keeps the site's data fresh: a quick "live" pull every 5 minutes (only events and the drivers in
+# live/upcoming events), a full pull once a day, and a deploy of the site with the new data.
+# GitHub runs scheduled jobs on a best-effort basis, so they can start a few minutes late.
+name: Live data
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+    - cron: "17 9 * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Full pull (every driver), not just live events"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: live-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Profiles and past events carry over between runs, so each run only downloads what changed.
+      - uses: actions/cache/restore@v4
+        with:
+          path: cache
+          key: scout-cache-${{ github.run_id }}
+          restore-keys: scout-cache-
+
+      - name: Pull data
+        run: |
+          if [ "${{ github.event.schedule }}" = "17 9 * * *" ] || [ "${{ inputs.full }}" = "true" ]; then
+            node fetch.mjs
+          else
+            node fetch.mjs --live
+          fi
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: cache
+          key: scout-cache-${{ github.run_id }}
+
+      - name: Build site
+        run: |
+          mkdir _site
+          cp index.html data.js version.json .nojekyll _site/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
