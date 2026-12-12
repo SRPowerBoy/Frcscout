@@ -962,7 +962,7 @@ function selectionBoard(d, real, title) {
   const list = SELTAB === "stars" ? d.members.filter((f) => stars.has(f.name)) : d.members;
   const shown = (SHOWGONE ? list : list.filter((f) => !out(f))).sort((a, b) => out(a) - out(b) || (recIdx.get(a.name) || 999) - (recIdx.get(b.name) || 999) || b.score - a.score);
   const hiddenN = list.filter(out).length;
-  const rows = shown.slice(0, SELTAB === "stars" ? 999 : 40).map((f) => `<tr class="${f.name === ME ? "me" : ""}" style="${out(f) ? "opacity:.45" : ""}">
+  const rows = shown.map((f) => `<tr class="${f.name === ME ? "me" : ""}" style="${out(f) ? "opacity:.45" : ""}">
     <td><input type="checkbox" data-gone="${esc(f.name)}" data-gonekey="${esc(key)}" ${out(f) ? "checked" : ""} ${taken.has(f.name) || declined.has(f.name) ? "disabled" : ""} title="Cross off (taken)"></td><td>${starBtn(f.name)}</td>
     <td class="num mono dim">${recIdx.get(f.name) || "—"}</td><td>${nm(f)} ${teamTag(f.team)}${f === pick ? ' <span class="chip acc">Pick next</span>' : likelyGone.has(f.name) ? ' <span class="chip">Likely gone</span>' : ""}</td><td>${scChip(f.score)}</td><td class="num mono">${fmt(f.xpts)}</td>
     <td class="num mono">${f.live ? "#" + f.live.rank : '<span class="dim">—</span>'}</td><td>${status(f)}</td></tr>`).join("");
