@@ -12,6 +12,7 @@ A scouting site for [FRS Simulator](https://frsim.com) REBUILT events and driver
 - **Scout one division:** once an event's divisions are drawn, a division picker appears next to the event picker. Choosing one scopes every tab (Overview, Drivers, You, Pick list, Predict) to that division. The Overview then adds live standings against scout rank, who's beating or below their scouting, and how many of the division's played quals the predictor called correctly.
 - **Live results count:** quals already played in an event that's still running feed the match rating and win rate right away. Its standings only count as a finished result once the event ends.
 - **Driver panel:** every official qual and playoff match, community event results, lifetime match totals, ranked ladders and rating history.
+- **Robots:** a pick list and in-depth review of every robot model, adjusted for who drove it (skill-adjusted win edge in 1v1 and team play, driver-adjusted scoring, usage trends, best drivers, 1v1 head-to-head grid).
 - **Compare** up to 4 drivers, and a **match predictor** for any red vs blue lineup.
 
 ## The scout score
