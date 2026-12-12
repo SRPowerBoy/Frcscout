@@ -9,6 +9,8 @@ A scouting site for [FRS Simulator](https://frsim.com) REBUILT events and driver
 - **Rankings:** an overall leaderboard of every REBUILT driver the data pull can find, with region, activity and ranked-only filters.
 - **You:** pick your frsim name to see your overall rank, where you'd land in an event, your projected alliance, your best partners and your toughest opponents.
 - **Events:** official events by default (community events behind a toggle). Each one has an overview, division boards, projected and actual alliances (or team power rankings for bracket events) and the full field.
+- **Scout one division:** once an event's divisions are drawn, a division picker appears next to the event picker. Choosing one scopes every tab (Overview, Drivers, You, Pick list, Predict) to that division. The Overview then adds live standings against scout rank, who's beating or below their scouting, and how many of the division's played quals the predictor called correctly.
+- **Live results count:** quals already played in an event that's still running feed the match rating and win rate right away. Its standings only count as a finished result once the event ends.
 - **Driver panel:** every official qual and playoff match, community event results, lifetime match totals, ranked ladders and rating history.
 - **Compare** up to 4 drivers, and a **match predictor** for any red vs blue lineup.
 

@@ -264,8 +264,21 @@ const rw = (t) => Math.max(0.1, 1 - 0.9 * Math.max(0, (NOW - (t || 0)) / DAY) / 
 for (const p of Object.values(D.profiles)) p.recent = (p.recent || []).map((m) => (Array.isArray(m) ? { at: m[0], team: m[1], s: m[2], a: m[3], mates: m[4] || [], foes: m[5] || [], ranked: !!m[6], event: !!m[7] } : m));
 const PE = {};
 const ensure = (n) => (PE[n] ||= { events: [], quals: [], playoffs: [], cEvents: [], cGames: [], finals: [] });
-const histSorted = [...D.history].sort((a, b) => b.date - a.date);
-const OFFICIAL_H = D.history.filter((h) => !h.community);
+// Events still in progress (e.g. a live tournament) aren't in D.history yet; their played quals count too, so
+// today's results move the scores. Each division becomes one history entry, marked live.
+const LIVE_H = [];
+for (const e of D.events) {
+  if (e.status === "done" && D.history.some((h) => h.parentId === e.id)) continue;
+  const parts = e.divisions.length ? e.divisions.map((d) => ({ ...d, divName: d.name })) : [{ id: e.id, divName: null, quals: e.qualMatches, rankings: e.rankings, alliances: e.alliances, teams: e.entrants, placings: e.placings, champion: e.champion, bracket: e.bracket }];
+  for (const d of parts) {
+    if (!(d.quals || []).some((q) => q.score) || D.history.some((h) => h.id === d.id)) continue;
+    LIVE_H.push({ id: d.id, parentId: e.id, parent: e.name, division: d.divName, date: e.startsAt, community: !e.official, style: e.style, live: true,
+      quals: d.quals, rankings: d.rankings || [], alliances: d.alliances || [], teams: d.teams || [], placings: d.placings || [], champion: d.champion, bracket: d.bracket || [] });
+  }
+}
+const HIST = [...D.history, ...LIVE_H];
+const histSorted = [...HIST].sort((a, b) => b.date - a.date);
+const OFFICIAL_H = HIST.filter((h) => !h.community);
 for (const h of histSorted) {
   const teamOf = {}; h.teams.forEach((t) => t.members.forEach((m) => (teamOf[m] = t)));
   const placeOf = {}; (h.placings || []).forEach((p) => p.teams.forEach((t) => (placeOf[t] = p.place)));
@@ -288,7 +301,8 @@ for (const h of histSorted) {
   }
   if (h.finals) for (const t of h.teams) for (const n of t.members) if (n !== t.bench && placeOf[t.id]) ensure(n).finals.push({ h, place: placeOf[t.id], team: t.name });
   const of = h.rankings.length;
-  for (const r of h.rankings) {
+  // an event still in progress counts as match data only, not as a finished result (standings aren't final)
+  if (!h.live) for (const r of h.rankings) {
     if (r.bot) continue;
     const t = teamOf[r.name];
     const al = h.alliances.find((a) => a.captain === r.name || a.picks.includes(r.name));
@@ -330,7 +344,7 @@ for (const h of histSorted) {
 const MR = (() => {
   const rows = [], seenM = new Set();
   const push = (ps, score, w) => { ps = ps.filter(Boolean); if (ps.length && score != null && w > 0) rows.push([ps, score, w]); };
-  for (const h of D.history) {
+  for (const h of HIST) {
     const cw = h.community ? 0.8 : 1;
     for (const q of h.quals) {
       if (!q.score) continue;
@@ -503,7 +517,17 @@ let ME = localStorage.getItem("scout-me") || "";
 const meF = () => byName[ME] || null;
 const evNames = (e) => { const s = new Set(); e.entrants.forEach((t) => t.members.forEach((m) => s.add(m))); e.divisions.forEach((d) => d.drivers.forEach((n) => s.add(n))); return [...s]; };
 const evKind = (e) => (e.style === "bracket" ? `${e.size ? e.size + "v" + e.size + " " : ""}bracket` : `FRC-style${e.divisionNames.length ? " · " + e.divisionNames.length + " divisions" : ""}`);
-let EV = null, field = [];
+let EV = null, field = [], FIELD_ALL = [], DIV = null;
+const divOf = (f) => (f.division || "").toLowerCase();
+const divSrc = (name) => EV && name ? EV.divisions.find((d) => d.name.toLowerCase() === name.toLowerCase()) : null;
+// Scope every view to one division (null = the whole event). Ranks inside the scope are recomputed.
+function setDiv(name) {
+  DIV = EV && name && EV.divisionNames.some((d) => d.toLowerCase() === name.toLowerCase()) ? EV.divisionNames.find((d) => d.toLowerCase() === name.toLowerCase()) : null;
+  field = DIV ? FIELD_ALL.filter((f) => divOf(f) === DIV.toLowerCase()) : FIELD_ALL;
+  field.forEach((f, i) => (f.fieldRank = i + 1));
+  if (DIV) divSel = DIV;
+  if (EV) localStorage.setItem("scout-div:" + EV.id, DIV || "");
+}
 function setEvent(id) {
   EV = EVENTS.find((e) => e.id === id) || null;
   ALL.forEach((f) => { f.division = null; f.live = null; f.checkedIn = undefined; f.entTeam = null; });
@@ -515,16 +539,16 @@ function setEvent(id) {
     EV.divisions.forEach((d) => { d.drivers.forEach((n) => byName[n] && (byName[n].division = d.name)); d.rankings.forEach((r) => byName[r.name] && (byName[r.name].live = { ...r, of: d.rankings.length, where: d.name })); });
     EV.rankings.forEach((r) => byName[r.name] && (byName[r.name].live = { ...r, of: EV.rankings.length }));
   }
-  field = names.map((n) => byName[n]).filter(Boolean).sort((a, b) => b.score - a.score || b.comp - a.comp);
-  field.forEach((f, i) => (f.fieldRank = i + 1));
+  FIELD_ALL = names.map((n) => byName[n]).filter(Boolean).sort((a, b) => b.score - a.score || b.comp - a.comp);
   localStorage.setItem("scout-event", EV ? EV.id : "all");
+  setDiv(EV ? localStorage.getItem("scout-div:" + EV.id) : null);
 }
 const groupTab = () => (!EV ? null : EV.style === "bracket" ? "Teams" : EV.divisionNames.length ? "Divisions" : "Alliances");
 function groups() {
   if (!EV) return [];
   const mk = (name, members, src) => { const top = [...members].sort((a, b) => b.score - a.score); return { name, members: top, depth: mean(top.slice(0, 24).map((f) => f.score)), elite: top.filter((f) => f.score >= 80).length, fav: top[0], src }; };
-  if (EV.divisionNames.length) return EV.divisionNames.map((dn) => mk(dn, field.filter((f) => f.division && f.division.toLowerCase() === dn.toLowerCase()), EV.divisions.find((d) => d.name.toLowerCase() === dn.toLowerCase())));
-  return [mk("Whole event", field, { alliances: EV.alliances, teams: EV.entrants, placings: EV.placings, rankings: EV.rankings })];
+  if (EV.divisionNames.length) return EV.divisionNames.map((dn) => mk(dn, FIELD_ALL.filter((f) => divOf(f) === dn.toLowerCase()), divSrc(dn)));
+  return [mk("Whole event", FIELD_ALL, { alliances: EV.alliances, teams: EV.entrants, placings: EV.placings, rankings: EV.rankings })];
 }
 
 /* ───────────────── 5. UI helpers ───────────────── */
@@ -579,14 +603,19 @@ function hero() {
     p = `All ${fmt(field.length)} REBUILT drivers we could find, on one scale. Pick an event above to scout its field, or open Rankings for the full leaderboard.`;
   } else {
     const t = EV.startsAt - Date.now(), st = stCls(EV);
-    h1 = `<span>${esc(titleCase(cleanName(EV.name)))}</span>`;
+    h1 = `<span>${esc(titleCase(cleanName(EV.name)))}</span>${DIV ? ` · ${esc(titleCase(DIV))}` : ""}`;
     const drawn = EV.divisions.some((d) => d.drivers.length);
-    p = `${evKind(EV)} · ${field.length} drivers in ${EV.entrants.length} ${EV.style === "bracket" ? "teams" : "entries"}${EV.official ? " · official" : ""}. ` +
-      (EV.divisionNames.length && !drawn && EV.status === "open" ? `Divisions (${EV.divisionNames.map(titleCase).join(", ")}) are drawn at random when check-in closes.` : "Click any driver for every match they've played.");
+    const src = divSrc(DIV), played = src ? src.quals.filter((q) => q.score).length : 0;
+    p = DIV
+      ? `${esc(titleCase(DIV))} division · ${field.length} drivers · ${played} of ${src?.quals.length || 0} quals played. Every tab below now scouts just this division.`
+      : `${evKind(EV)} · ${field.length} drivers in ${EV.entrants.length} ${EV.style === "bracket" ? "teams" : "entries"}${EV.official ? " · official" : ""}. ` +
+        (EV.divisionNames.length && !drawn && EV.status === "open" ? `Divisions (${EV.divisionNames.map(titleCase).join(", ")}) are drawn at random when check-in closes.` : EV.divisionNames.length ? "Pick a division to scout just that division, or click any driver for every match they've played." : "Click any driver for every match they've played.");
     right = EV.status === "done" ? `<div class="count"><div class="l">Champion</div><div class="t" style="font-size:20px">${esc(EV.champion || (EV.divisions.find((d) => d.champion)?.champion) || "—")}</div></div>`
       : `<div class="count"><div class="l">${st === "up" ? "Starts in" : "Started"}</div><div class="t" id="cd">${t > 0 ? cd(t) : new Date(EV.startsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div></div>`;
   }
-  return `<div class="hero"><div><div class="evsel">Scouting <select id="evpick">${evOptions()}</select></div><h1>${h1}</h1><p>${p}</p></div>${right}</div>`;
+  const drawnDivs = EV && EV.divisionNames.length && EV.divisions.some((d) => d.drivers.length);
+  const divPick = drawnDivs ? ` <select id="divpick" title="Scout one division"><option value="">All divisions</option>${EV.divisionNames.map((dn) => `<option value="${esc(dn)}" ${DIV === dn ? "selected" : ""}>${esc(titleCase(dn))} (${FIELD_ALL.filter((f) => divOf(f) === dn.toLowerCase()).length})</option>`).join("")}</select>` : "";
+  return `<div class="hero"><div><div class="evsel">Scouting <select id="evpick">${evOptions()}</select>${divPick}</div><h1>${h1}</h1><p>${p}</p></div>${right}</div>`;
 }
 const cd = (t) => { const s = Math.max(0, Math.floor(t / 1000)), d = Math.floor(s / 86400); return (d ? d + "d " : "") + `${Math.floor((s % 86400) / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
 setInterval(() => { const el = $("#cd"); const t = EV ? EV.startsAt - Date.now() : 0; if (el && t > 0) el.textContent = cd(t); }, 1000);
@@ -654,7 +683,7 @@ function vMe() {
     const team = EV.style === "bracket" && f.entTeam ? teamRows().findIndex((r) => r.t === f.entTeam) : -1;
     evBlock = `<div class="card" style="border-color:var(--acc)"><h3>At ${esc(titleCase(cleanName(EV.name)))} <span class="sp">${stTxt(EV)}</span></h3>
       <div class="grid" style="grid-template-columns:repeat(3,1fr)">
-        <div><div class="bigrank" style="font-size:32px">#${f.fieldRank}<small>of ${field.length} in the field</small></div></div>
+        <div><div class="bigrank" style="font-size:32px">#${f.fieldRank}<small>of ${field.length} ${DIV ? "in " + esc(titleCase(DIV)) : "in the field"}</small></div></div>
         <div><div class="mute" style="font-size:12px">${pr ? esc(titleCase(pr.g.name)) + (EV.divisionNames.length ? " division" : "") : f.division ? esc(titleCase(f.division)) + " division" : "Division"}</div><div style="font-size:17px;font-weight:700;margin-top:4px">${pr ? `#${pr.g.members.indexOf(f) + 1} of ${pr.g.members.length}` : EV.divisionNames.length ? "Not drawn yet" : "—"}</div></div>
         <div><div class="mute" style="font-size:12px">${team >= 0 ? "Team power rank" : "Projected at alliance selection"}</div><div style="font-size:17px;font-weight:700;margin-top:4px">${team >= 0 ? `#${team + 1} of ${teamRows().length} · ${esc(f.entTeam.name)}` : pr ? pr.text : EV.divisionNames.length ? "Once divisions are drawn" : "—"}</div>${f.live ? `<div class="mute" style="margin-top:4px">Actual rank ${f.live.rank}/${f.live.of}</div>` : ""}</div>
       </div>
@@ -753,8 +782,9 @@ function vOverview() {
   const risers = field.filter((f) => f.trend != null).sort((a, b) => b.trend - a.trend).slice(0, 6);
   const g = groupTab();
   return `${kpis()}
+  ${DIV ? divStandings() : ""}
   <section><div class="grid" style="grid-template-columns:1.25fr 1fr">
-    <div class="card"><h3>Top 10 ${EV ? "in the field" : "on frsim"} <span class="sp">by scout score</span></h3>
+    <div class="card"><h3>Top 10 ${DIV ? "in " + esc(titleCase(DIV)) : EV ? "in the field" : "on frsim"} <span class="sp">by scout score</span></h3>
       <table class="mini"><tbody>${top.map((f, i) => `<tr data-p="${esc(f.name)}" style="cursor:pointer"><td class="mono dim" style="width:22px">${i + 1}</td><td><span class="name">${esc(f.name)}</span>${teamTag(f.team)}</td><td>${f.r3?.placed ? rankBadge(f.r3) : ""}</td><td class="num mono">${f.own ? fmt(f.own) + '<span class="dim"> pts</span>' : ""}</td><td class="num">${scChip(f.score)}</td></tr>`).join("") || '<tr><td class="mute">No drivers entered yet</td></tr>'}</tbody></table>
     </div>
     <div class="card"><h3>Field map <span class="sp">own pts/match vs ranked rating</span></h3>${scatter()}</div>
@@ -765,6 +795,34 @@ function vOverview() {
     <div class="card"><h3>Tier breakdown</h3>${tierBars()}</div>
   </div></section>
   ${g === "Divisions" ? `<section>${divisionStrip()}</section>` : g === "Teams" ? `<section>${teamPower(8)}</section>` : ""}`;
+}
+// A scoped division's live picture: actual standings vs scout rank, and how the predictor has called its quals.
+function divStandings() {
+  const src = divSrc(DIV);
+  if (!src) return "";
+  const ranked = src.rankings.filter((r) => !r.bot && r.played);
+  const played = src.quals.filter((q) => q.score);
+  if (!ranked.length) return `<section><div class="empty"><h4>No ${esc(titleCase(DIV))} quals played yet</h4>Live standings and prediction checks show up here once matches start. Re-run <code>node fetch.mjs</code> to pull new results.</div></section>`;
+  const sr = {}; field.forEach((f, i) => (sr[f.name] = i + 1));
+  const mv = ranked.filter((r) => sr[r.name]).map((r) => ({ r, d: sr[r.name] - r.rank }));
+  const over = [...mv].sort((a, b) => b.d - a.d).slice(0, 5).filter((x) => x.d > 0), under = [...mv].sort((a, b) => a.d - b.d).slice(0, 5).filter((x) => x.d < 0);
+  const called = played.map((q) => { const xr = allyPts(q.red), xb = allyPts(q.blue), pick = xr >= xb ? "a" : "b"; return { q, xr, xb, hit: q.result === pick }; });
+  const decided = called.filter((c) => c.q.result === "a" || c.q.result === "b"), hits = decided.filter((c) => c.hit).length;
+  const names = (ns) => ns.map((n) => nameLink(n)).join(", ");
+  const moverList = (l, cls) => l.length ? `<table class="mini"><tbody>${l.map(({ r, d }) => `<tr><td>${nameLink(r.name)}</td><td class="num mono">#${r.rank}</td><td class="num mono dim">scout #${sr[r.name]}</td><td class="num mono ${cls}">${d > 0 ? "▲" : "▼"} ${Math.abs(d)}</td></tr>`).join("")}</tbody></table>` : `<div class="mute">Nobody yet.</div>`;
+  return `<section><div class="sec-h"><h2>${esc(titleCase(DIV))} · live standings</h2><p>${played.length} of ${src.quals.length} quals played · actual rank vs where the scout score has them</p></div>
+  <div class="grid" style="grid-template-columns:1.35fr 1fr">
+    <div class="card"><h3>Standings <span class="sp">top 16 of ${src.rankings.length}</span></h3>
+      <table class="mini"><thead><tr><th class="num">#</th><th>Driver</th><th class="num">RP</th><th class="num">W-L-T</th><th class="num">Avg score</th><th class="num">Scout</th><th class="num">vs scout</th></tr></thead><tbody>
+      ${ranked.slice(0, 16).map((r) => { const d = sr[r.name] ? sr[r.name] - r.rank : null; return `<tr data-p="${esc(r.name)}" style="cursor:pointer" class="${r.name === ME ? "me" : ""}"><td class="num mono dim">${r.rank}</td><td><span class="name">${esc(r.name)}</span></td><td class="num mono">${fmt(r.avgRp ?? r.rp, 2)}</td><td class="num mono">${r.w}-${r.l}-${r.t}</td><td class="num mono">${fmt(r.avgScore)}</td><td class="num">${byName[r.name] ? scChip(byName[r.name].score) : "—"}</td><td class="num mono ${d > 0 ? "up" : d < 0 ? "down" : "mute"}">${d == null ? "—" : d > 0 ? "▲ " + d : d < 0 ? "▼ " + -d : "="}</td></tr>`; }).join("")}
+      </tbody></table></div>
+    <div class="card"><h3>Predictor check <span class="sp">${decided.length ? `called ${hits} of ${decided.length} (${pct(hits / decided.length)})` : "no decided matches yet"}</span></h3>
+      <table class="mini"><tbody>${called.slice(-8).reverse().map(({ q, xr, xb, hit }) => `<tr><td class="mono dim">Q${q.n}</td><td style="font-size:12px"><span style="color:#ff6b6b">${names(q.red)}</span><br><span style="color:#5aa9ff">${names(q.blue)}</span></td><td class="num mono">${q.score[0]}<br>${q.score[1]}</td><td class="num mono dim" title="Predicted alliance points">${fmt(xr)}<br>${fmt(xb)}</td><td class="num">${q.result === "a" || q.result === "b" ? (hit ? '<span class="up">✓</span>' : '<span class="down">upset</span>') : '<span class="mute">tie</span>'}</td></tr>`).join("")}</tbody></table></div>
+  </div>
+  <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:14px">
+    <div class="card"><h3>Beating their scouting <span class="sp">ranked well above scout rank</span></h3>${moverList(over, "up")}</div>
+    <div class="card"><h3>Below their scouting <span class="sp">ranked well below scout rank</span></h3>${moverList(under, "down")}</div>
+  </div></section>`;
 }
 function miniList(list, fn) { return `<table class="mini"><tbody>${list.map((f) => `<tr data-p="${esc(f.name)}" style="cursor:pointer"><td><span class="name">${esc(f.name)}</span>${teamTag(f.team)}</td><td class="num mono">${fn(f)}</td><td class="num">${scChip(f.score)}</td></tr>`).join("") || '<tr><td class="mute">Not enough data</td></tr>'}</tbody></table>`; }
 function tierBars() {
@@ -831,7 +889,7 @@ function vGroups() {
   <div class="alliances">${real.map((a) => { const ms = [a.captain, ...a.picks].map((n) => byName[n]).filter(Boolean); const t = teamFor(a.captain); const pl = t && placeOf[t.id]; return alCard(`Alliance ${a.n}`, ms, pl ? `<div class="mute" style="font-size:12px;margin-top:6px">${pl === 1 ? "<b style='color:var(--gold)'>🏆 Won</b>" : pl === 2 ? "Finalist" : "Out, " + ordinal(pl)}</div>` : ""); }).join("")}</div></section>` : ""}
   <section><div class="sec-h"><h2>${esc(titleCase(d.name))} · projected alliances</h2><p>Top ${nA} by scout score as captains, then a snake draft. Real picks depend on who accepts.</p></div>
   <div class="alliances">${caps.map((a, i) => alCard(`Alliance ${i + 1}`, [a.cap, ...a.picks])).join("")}</div></section>
-  <section><div class="sec-h"><h2>${esc(titleCase(d.name))} · full scouting board</h2><p>${d.members.length} drivers${live ? " · event rankings included" : ""}. Click any driver for every match they've played.</p></div>
+  <section><div class="sec-h"><h2>${esc(titleCase(d.name))} · full scouting board</h2><p>${d.members.length} drivers${live ? " · event rankings included" : ""}. Click any driver for every match they've played. ${DIV === d.name ? '<span class="chip acc">Scouting this division</span>' : `<button class="btn sm" data-divscope="${esc(d.name)}">Scout only ${esc(titleCase(d.name))}</button>`}</p></div>
   ${driverTable(d.members, { live })}</section>`;
 }
 
@@ -847,7 +905,7 @@ function vDrivers() {
   <div class="tools"><div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Search driver, team number or region" value="${esc(S.q)}"></div>
   <div class="seg">${[["all", "All"], ["elite", "Strong+"], ["vets", "Event vets"], ["rookies", "No event history"], ["stars", "★ Starred"]].map(([k, l]) => `<button data-f="${k}" class="${S.filter === k ? "on" : ""}">${l}</button>`).join("")}</div>
   <span class="mute" style="margin-left:auto">${list.length} shown</span></div>
-  ${driverTable(list, { division: field.some((f) => f.division), live: field.some((f) => f.live) })}</section>`;
+  ${driverTable(list, { division: !DIV && field.some((f) => f.division), live: field.some((f) => f.live) })}</section>`;
 }
 
 function vCompare() {
@@ -1017,6 +1075,7 @@ function after() {
   const ra = $("#rkactive"); if (ra) ra.onchange = () => { RK.active = ra.value; RK.limit = 200; render(); };
   const mi = $("#mein"); if (mi) mi.onkeydown = (e) => { if (e.key === "Enter") setMe(mi.value.trim()); };
   const ep = $("#evpick"); if (ep) ep.onchange = () => { setEvent(ep.value); divSel = null; if (view === "events") view = "overview"; render(); };
+  const dp = $("#divpick"); if (dp) dp.onchange = () => { setDiv(dp.value); render(); };
   const ca = $("#cmpadd"); if (ca) ca.onchange = () => { const n = ca.value.trim(); if (byName[n] && !CMP.includes(n) && CMP.length < 4) { CMP.push(n); save(); render(); $("#cmpadd")?.focus(); } };
   document.querySelectorAll("[data-slot]").forEach((inp) => (inp.onchange = () => { const [k, i] = inp.dataset.slot.split(":"); PRED[k][+i] = inp.value.trim(); save(); render(); }));
   document.querySelectorAll("[data-teamfill]").forEach((sel) => (sel.onchange = () => { const t = EV.entrants.find((x) => x.id === sel.value); if (t) { PRED[sel.dataset.teamfill] = [...t.members.slice(0, 3), "", "", ""].slice(0, 3); save(); render(); } }));
@@ -1040,7 +1099,8 @@ document.addEventListener("click", (e) => {
   if ((el = t("[data-ev]"))) { setEvent(el.dataset.ev); divSel = null; return go("overview"); }
   if ((el = t("th[data-sort]"))) { const k = el.dataset.sort; if (S.sort === k) S.dir *= -1; else { S.sort = k; S.dir = ["name", "fieldRank", "globalRank", "seen", "bestRankP", "liveRank", "division"].includes(k) ? 1 : -1; } return render(); }
   if ((el = t("[data-f]"))) { S.filter = el.dataset.f; return render(); }
-  if ((el = t("[data-div]"))) { divSel = el.dataset.div; return view === "groups" ? render() : go("groups"); }
+  if ((el = t("[data-div]"))) { divSel = el.dataset.div; if (DIV) setDiv(el.dataset.div); return view === "groups" ? render() : go("groups"); }
+  if ((el = t("[data-divscope]"))) { setDiv(el.dataset.divscope); return go("overview"); }
   if ((el = t("[data-cmprm]"))) { CMP.splice(CMP.indexOf(el.dataset.cmprm), 1); save(); return render(); }
   if (t("[data-cmpclear]")) { CMP.length = 0; save(); return render(); }
   if ((el = t("[data-cmpadd]"))) { const n = el.dataset.cmpadd; if (!CMP.includes(n)) { if (CMP.length >= 4) CMP.shift(); CMP.push(n); save(); } closeDriver(); return go("compare"); }
