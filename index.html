@@ -953,7 +953,7 @@ function selectionBoard(d, real, title) {
   const ranked = [...pool].sort((a, b) => b.score - a.score || b.xpts - a.xpts);
   const pick = ranked.find((f) => !likelyGone.has(f.name)), reach = ranked[0] && ranked[0] !== pick ? ranked[0] : null;
   const recIdx = new Map(ranked.map((f, i) => [f.name, i + 1]));
-  const phase = sel?.done ? "Selection finished" : real.some((a) => a.picks.length) ? "Selection in progress" : real.length ? "Captains set" : (src.phase === "quals" || d.members.some((f) => f.live)) ? "Selection starts after quals" : "Selection hasn't started";
+  const phase = sel?.done ? "Selection finished" : real.some((a) => a.picks.length) ? "Selection in progress" : real.length ? "Captains set" : src.phase === "selection" ? "Alliance selection is happening now (captains shown are the top seeds until frsim names them)" : (src.phase === "quals" || d.members.some((f) => f.live)) ? "Selection starts after quals" : "Selection hasn't started";
   const nm = (f) => `<b class="name" data-p="${esc(f.name)}" style="cursor:pointer">${esc(f.name)}</b>`;
   const card = pick ? `<div class="card" style="margin-bottom:14px;border-color:var(--acc)"><div class="mute" style="font-size:11px;text-transform:uppercase;letter-spacing:1px">Pick next${SELTAB === "stars" && avail.some((f) => stars.has(f.name)) ? " · from your pick list" : ""}</div>
     <div style="display:flex;align-items:center;gap:10px;margin:6px 0 4px;font-size:18px">${nm(pick)} ${scChip(pick.score)} <span class="mono mute" style="font-size:13px">${fmt(pick.xpts)} xPts${pick.live ? " · qual #" + pick.live.rank : ""}</span></div>
