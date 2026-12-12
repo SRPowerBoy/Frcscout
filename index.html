@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FRS Scout</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0d12; --bg2:#10131a; --panel:#141821; --panel2:#1a1f2b; --line:#242a38; --line2:#2f3647;
+  --text:#e8ebf2; --mute:#8b93a7; --dim:#5d6478;
+  --acc:#ff9a3c; --acc2:#ffb86b; --accbg:rgba(255,154,60,.12);
+  --good:#3ddc97; --bad:#ff5d6c; --blue:#5aa9ff; --red:#ff6b6b; --violet:#a78bfa; --gold:#f5c451;
+  --r:14px; --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Inter,system-ui,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+body{background:radial-gradient(1200px 500px at 80% -100px,rgba(255,154,60,.10),transparent 60%),radial-gradient(900px 400px at -10% 0,rgba(90,169,255,.07),transparent 60%),var(--bg)}
+a{color:inherit}
+button{font:inherit;color:inherit}
+.wrap{max-width:1320px;margin:0 auto;padding:0 28px}
+/* header */
+header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);background:rgba(11,13,18,.78);border-bottom:1px solid var(--line)}
+.hbar{display:flex;align-items:center;gap:22px;height:64px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.2px}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--acc),#ff6a3c);display:grid;place-items:center;box-shadow:0 6px 20px rgba(255,120,60,.35)}
+.brand small{display:block;font-weight:500;color:var(--mute);font-size:11.5px;letter-spacing:.3px}
+nav{display:flex;gap:4px;margin-left:12px}
+nav button{background:none;border:0;padding:8px 14px;border-radius:9px;color:var(--mute);font-weight:600;cursor:pointer}
+nav button:hover{color:var(--text);background:var(--panel)}
+nav button.on{color:var(--text);background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line2)}
+.hright{margin-left:auto;display:flex;align-items:center;gap:14px;color:var(--mute);font-size:12.5px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-size:12px;color:var(--mute);white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px rgba(61,220,151,.15)}
+.dot.wait{background:var(--gold);box-shadow:0 0 0 3px rgba(245,196,81,.15)}
+/* hero */
+.hero{padding:34px 0 8px;display:flex;align-items:flex-end;gap:30px;flex-wrap:wrap}
+.hero h1{margin:0;font-size:34px;letter-spacing:-.8px;font-weight:800}
+.hero h1 span{color:var(--acc)}
+.hero p{margin:6px 0 0;color:var(--mute);max-width:640px}
+.count{margin-left:auto;text-align:right}
+.count .t{font:600 28px var(--mono);letter-spacing:-.5px}
+.count .l{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:1.2px}
+/* cards */
+.grid{display:grid;gap:16px}
+.k4{grid-template-columns:repeat(4,1fr)}
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.card h3{margin:0 0 12px;font-size:13px;text-transform:uppercase;letter-spacing:1.1px;color:var(--mute);font-weight:600;display:flex;align-items:center;gap:8px}
+.card h3 .sp{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500;color:var(--dim)}
+.kpi .v{font-size:28px;font-weight:800;letter-spacing:-.6px}
+.kpi .s{color:var(--mute);font-size:12.5px;margin-top:2px}
+section{padding:18px 0}
+.sec-h{display:flex;align-items:baseline;gap:12px;margin:8px 0 14px}
+.sec-h h2{margin:0;font-size:19px;letter-spacing:-.3px}
+.sec-h p{margin:0;color:var(--mute);font-size:13px}
+/* table */
+.tools{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.search{flex:1;min-width:220px;max-width:360px;position:relative}
+.search input{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px 9px 34px;color:var(--text);font:inherit;outline:none}
+.search input:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--accbg)}
+.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);opacity:.5}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;padding:6px 11px;border-radius:7px;color:var(--mute);cursor:pointer;font-weight:600;font-size:12.5px}
+.seg button.on{background:var(--panel2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.tbl th{position:sticky;top:0;background:var(--bg2);z-index:2;text-align:left;font-weight:600;color:var(--mute);font-size:11.5px;text-transform:uppercase;letter-spacing:.8px;padding:10px 10px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap;user-select:none}
+.tbl th.num,.tbl td.num{text-align:right}
+.tbl th:hover{color:var(--text)}
+.tbl th.sorted{color:var(--acc)}
+.tbl td{padding:9px 10px;border-bottom:1px solid rgba(36,42,56,.6);white-space:nowrap}
+.tbl tbody tr{cursor:pointer;transition:background .12s}
+.tbl tbody tr:hover td{background:rgba(255,255,255,.025)}
+.tablebox{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:auto;max-height:78vh}
+.mono{font-family:var(--mono);font-weight:500}
+.mute{color:var(--mute)} .dim{color:var(--dim)}
+.name{font-weight:650}
+.team{font:600 11px var(--mono);color:var(--mute);background:var(--panel2);border:1px solid var(--line);padding:1px 6px;border-radius:6px;margin-left:6px}
+.rk{display:inline-block;width:26px;color:var(--dim);font-family:var(--mono)}
+/* score chip */
+.sc{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:26px;border-radius:8px;font:700 13px var(--mono);padding:0 7px}
+.t-elite{background:rgba(255,154,60,.18);color:#ffb169;box-shadow:inset 0 0 0 1px rgba(255,154,60,.35)}
+.t-strong{background:rgba(61,220,151,.14);color:#5ee6a9;box-shadow:inset 0 0 0 1px rgba(61,220,151,.3)}
+.t-solid{background:rgba(90,169,255,.14);color:#7cbaff;box-shadow:inset 0 0 0 1px rgba(90,169,255,.28)}
+.t-dev{background:rgba(167,139,250,.12);color:#b9a3fb;box-shadow:inset 0 0 0 1px rgba(167,139,250,.25)}
+.t-low{background:rgba(139,147,167,.1);color:#9aa2b5;box-shadow:inset 0 0 0 1px rgba(139,147,167,.2)}
+.tier{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px}
+.bar{height:6px;background:var(--panel2);border-radius:9px;overflow:hidden;min-width:70px}
+.bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.conf{display:inline-flex;gap:2px;vertical-align:middle}
+.conf i{width:4px;height:12px;border-radius:2px;background:var(--line2)}
+.conf i.on{background:var(--good)}
+.rankb{font-size:11.5px;font-weight:600;padding:2px 7px;border-radius:6px;background:var(--panel2);border:1px solid var(--line)}
+.r-ein{color:#ff9a3c;border-color:rgba(255,154,60,.4)} .r-cha{color:#f5c451;border-color:rgba(245,196,81,.35)} .r-dia{color:#7cd4ff;border-color:rgba(124,212,255,.3)} .r-pla{color:#9fe3c5} .r-gol{color:#e6c870} .r-sil{color:#c4cad6} .r-oth{color:#9aa2b5}
+.up{color:var(--good)} .down{color:var(--bad)}
+.star{cursor:pointer;opacity:.35;font-size:15px;background:none;border:0;padding:0 2px}
+.star.on{opacity:1;color:var(--gold)}
+/* divisions */
+.divtabs{display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.divcard{flex:1;min-width:220px;text-align:left;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:16px;cursor:pointer;transition:.15s}
+.divcard:hover{border-color:var(--line2);transform:translateY(-1px)}
+.divcard.on{border-color:var(--acc);box-shadow:0 0 0 3px var(--accbg)}
+.divcard .dn{font-size:18px;font-weight:800;letter-spacing:-.3px}
+.divcard .ds{display:flex;gap:16px;margin-top:10px;color:var(--mute);font-size:12px}
+.divcard .ds b{display:block;color:var(--text);font:600 16px var(--mono)}
+.empty{padding:40px;text-align:center;color:var(--mute);border:1px dashed var(--line2);border-radius:var(--r);background:rgba(20,24,33,.5)}
+.empty h4{margin:0 0 6px;color:var(--text);font-size:16px}
+.empty code{font-family:var(--mono);background:var(--panel2);padding:2px 8px;border-radius:6px;color:var(--acc2)}
+.alliances{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.al{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.al .h{display:flex;justify-content:space-between;color:var(--mute);font-size:11.5px;text-transform:uppercase;letter-spacing:.8px;font-weight:600;margin-bottom:8px}
+.al .m{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:13px;cursor:pointer}
+.al .m:hover .name{color:var(--acc2)}
+.al .m .role{font-size:10.5px;color:var(--dim);margin-right:6px;font-family:var(--mono)}
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(5,6,9,.6);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:.2s;z-index:40}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(860px,100vw);background:var(--bg2);border-left:1px solid var(--line);z-index:50;transform:translateX(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);overflow:auto}
+.drawer.on{transform:none}
+.dh{padding:24px 28px 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(255,154,60,.07),transparent);position:relative}
+.dh .x{position:absolute;right:18px;top:18px;background:var(--panel);border:1px solid var(--line);border-radius:9px;width:34px;height:34px;cursor:pointer;font-size:18px}
+.dh h2{margin:0;font-size:26px;letter-spacing:-.5px;display:flex;align-items:center;gap:10px}
+.dh .meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.db{padding:22px 28px 40px}
+.ring{position:relative;width:96px;height:96px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .n{position:absolute;inset:0;display:grid;place-items:center;font:700 26px var(--mono)}
+.ring .n small{display:block;font:600 9.5px Inter;color:var(--mute);letter-spacing:1px;text-transform:uppercase;margin-top:-4px;text-align:center}
+.dtop{display:flex;gap:22px;align-items:center}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 26px;margin-top:22px}
+.mrow .l{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:5px}
+.mrow .l span:first-child{color:var(--mute)}
+.mrow .bar{height:7px}
+.sub{margin:28px 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:1.1px;color:var(--mute);font-weight:600;display:flex;align-items:center;gap:8px}
+.sub .c{margin-left:auto;text-transform:none;letter-spacing:0;color:var(--dim);font-weight:500}
+.mini{width:100%;border-collapse:collapse;font-size:12.5px}
+.mini th{text-align:left;color:var(--dim);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.7px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.mini td{padding:6px 8px;border-bottom:1px solid rgba(36,42,56,.55);white-space:nowrap}
+.mini td.num,.mini th.num{text-align:right}
+.wl{display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:6px;font:700 11px var(--mono)}
+.wl.W{background:rgba(61,220,151,.15);color:var(--good)} .wl.L{background:rgba(255,93,108,.14);color:var(--bad)} .wl.T{background:var(--panel2);color:var(--mute)}
+.al-r{color:var(--red)} .al-b{color:var(--blue)}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:3px 9px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--mute)}
+.chip.gold{color:var(--gold);border-color:rgba(245,196,81,.35);background:rgba(245,196,81,.08)}
+.chip.acc{color:var(--acc2);border-color:rgba(255,154,60,.35);background:var(--accbg)}
+.lnk{cursor:pointer;border-bottom:1px dotted var(--dim)}
+.lnk:hover{color:var(--acc2)}
+.formstrip{display:flex;gap:3px;flex-wrap:wrap}
+.formstrip i{width:9px;height:18px;border-radius:3px}
+.formstrip i.W{background:var(--good)} .formstrip i.L{background:var(--bad)} .formstrip i.T{background:var(--dim)}
+.note{font-size:12.5px;color:var(--mute);line-height:1.6}
+.method{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
+.wt{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.wt:last-child{border:0}
+.wt .p{font:700 18px var(--mono);width:56px;flex:none;color:var(--acc)}
+.wt>div:last-child{flex:1}
+.wt b{display:block}
+.wt span{color:var(--mute);font-size:12.5px}
+.chart text{fill:var(--mute);font:11px Inter}
+.tip{position:fixed;pointer-events:none;background:#000c;border:1px solid var(--line2);padding:6px 9px;border-radius:8px;font-size:12px;z-index:60;display:none;white-space:nowrap}
+footer{padding:30px 0 50px;color:var(--dim);font-size:12px;border-top:1px solid var(--line);margin-top:30px}
+@media (max-width:980px){.k4{grid-template-columns:repeat(2,1fr)}.alliances{grid-template-columns:repeat(2,1fr)}.method{grid-template-columns:1fr}.metrics{grid-template-columns:1fr} nav{display:none}}
+/* event picker, compare, predictor */
+.evsel{display:inline-flex;align-items:center;gap:8px;margin-bottom:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 4px 4px 12px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:1px;font-weight:600}
+.evsel select{background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:6px 10px;font:600 13px Inter;outline:none;cursor:pointer;max-width:420px;text-transform:none;letter-spacing:0}
+.evsel select:focus{border-color:var(--acc)}
+.evgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.evcard{cursor:pointer;transition:.15s;position:relative}
+.evcard:hover{border-color:var(--line2);transform:translateY(-1px)}
+.evcard.on{border-color:var(--acc);box-shadow:0 0 0 3px var(--accbg)}
+.evcard .en{font-size:16px;font-weight:750;letter-spacing:-.2px;margin:6px 0 4px;padding-right:60px}
+.evcard .es{display:flex;gap:18px;margin:12px 0 10px;color:var(--mute);font-size:12px}
+.evcard .es b{display:block;color:var(--text);font:600 16px var(--mono)}
+.evcard .ep{position:absolute;right:14px;top:14px}
+.st{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;padding:3px 8px;border-radius:6px;border:1px solid var(--line)}
+.st.live{color:var(--bad);border-color:rgba(255,93,108,.4);background:rgba(255,93,108,.1)}
+.st.up{color:var(--good);border-color:rgba(61,220,151,.35);background:rgba(61,220,151,.08)}
+.st.done{color:var(--mute)}
+.pickin{background:var(--panel2);border:1px solid var(--line2);border-radius:9px;padding:8px 11px;color:var(--text);font:inherit;outline:none;width:100%}
+.pickin:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--accbg)}
+.cmpgrid{display:grid;gap:14px}
+.cmpcol{text-align:center}
+.cmpcol .nm{font-size:17px;font-weight:750;margin:8px 0 4px;cursor:pointer}
+.cmpcol .nm:hover{color:var(--acc2)}
+.cmptbl{width:100%;border-collapse:collapse;font-size:13px}
+.cmptbl td,.cmptbl th{padding:9px 10px;border-bottom:1px solid var(--line);text-align:center}
+.cmptbl td:first-child,.cmptbl th:first-child{text-align:left;color:var(--mute);font-weight:500}
+.cmptbl td.best{color:var(--good);font-weight:700}
+.rm{background:none;border:1px solid var(--line);color:var(--mute);border-radius:7px;cursor:pointer;font-size:11px;padding:2px 8px}
+.rm:hover{color:var(--bad);border-color:var(--bad)}
+.pred{display:grid;grid-template-columns:1fr 200px 1fr;gap:18px;align-items:start}
+.side{border-radius:var(--r);padding:16px;border:1px solid var(--line)}
+.side.red{background:linear-gradient(180deg,rgba(255,107,107,.10),var(--bg2));border-color:rgba(255,107,107,.3)}
+.side.blue{background:linear-gradient(180deg,rgba(90,169,255,.10),var(--bg2));border-color:rgba(90,169,255,.3)}
+.side h3{margin:0 0 12px;font-size:13px;text-transform:uppercase;letter-spacing:1.1px;font-weight:700}
+.side.red h3{color:var(--red)} .side.blue h3{color:var(--blue)}
+.slot{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.slot .x{font:600 13px var(--mono);color:var(--mute);width:62px;text-align:right;flex:none}
+.verdict{text-align:center;padding-top:8px}
+.verdict .big{font:800 38px var(--mono);letter-spacing:-1px}
+.probbar{display:flex;height:12px;border-radius:9px;overflow:hidden;margin:12px 0 6px}
+.probbar i{display:block;height:100%}
+.btn{background:var(--panel2);border:1px solid var(--line2);border-radius:9px;padding:7px 12px;cursor:pointer;font-weight:600;font-size:12.5px;color:var(--text)}
+.btn:hover{border-color:var(--acc);color:var(--acc2)}
+.btn.sm{padding:3px 9px;font-size:11.5px}
+tr.me td{background:rgba(255,154,60,.09)!important}
+.youtag{font:700 9.5px Inter;letter-spacing:.8px;color:#1a0f05;background:var(--acc);border-radius:5px;padding:2px 5px;margin-left:7px;vertical-align:1px}
+.mebtn{display:inline-flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line2);border-radius:99px;padding:5px 12px 5px 6px;cursor:pointer;color:var(--text);font-weight:600;font-size:12.5px;white-space:nowrap}
+.mebtn:hover{border-color:var(--acc)}
+.mebtn .av{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--acc),#ff6a3c);display:grid;place-items:center;color:#1a0f05;font-weight:800;font-size:11px}
+.mebtn.unset .av{background:var(--panel2);color:var(--mute)}
+.toggle{display:inline-flex;align-items:center;gap:8px;cursor:pointer;color:var(--mute);font-size:12.5px;font-weight:600;user-select:none}
+.toggle i{width:30px;height:17px;border-radius:99px;background:var(--line2);position:relative;transition:.15s}
+.toggle i:after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:var(--mute);transition:.15s}
+.toggle.on{color:var(--text)} .toggle.on i{background:var(--acc)} .toggle.on i:after{left:15px;background:#1a0f05}
+.selbox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--text);font:inherit;outline:none}
+.mehero{display:grid;grid-template-columns:auto 1fr auto;gap:26px;align-items:center}
+.bigrank{font:800 44px var(--mono);letter-spacing:-1.5px;line-height:1}
+.bigrank small{font:600 13px Inter;color:var(--mute);letter-spacing:0;margin-left:6px}
+.sw{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:1400px){#fresh{display:none}}
+@media (max-width:980px){.mehero,.sw{grid-template-columns:1fr}.pred{grid-template-columns:1fr}.grid[style]{grid-template-columns:1fr !important}.hbar{flex-wrap:wrap;height:auto;padding:10px 0;gap:10px}nav{display:flex !important;order:3;width:100%;overflow-x:auto;margin:0}nav button{white-space:nowrap}.hero h1{font-size:28px}.count{margin-left:0;text-align:left}}
+</style>
+</head>
+<body>
+<header><div class="wrap hbar">
+  <div class="brand"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1a0f05" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20l4-9 5 4 5-11 4 16"/></svg></div>
+    <div>FRS Scout<small>FRS SIMULATOR · REBUILT</small></div></div>
+  <nav id="nav"></nav>
+  <div class="hright"><button class="mebtn" id="mebtn"></button><span class="pill" id="fresh"></span></div>
+</div></header>
+
+<main class="wrap" id="app"></main>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer"></aside>
+<div class="tip" id="tip"></div>
+<datalist id="dl-all"></datalist>
+<footer class="wrap" id="foot"></footer>
+
+<script src="data.js"></script>
+<script>
+"use strict";
+const D = window.SCOUT_DATA;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n, d = 0) => (n == null || isNaN(n) ? "—" : Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
+const pct = (n) => (n == null ? "—" : Math.round(n * 100) + "%");
+const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+const sd = (a) => { const m = mean(a); return Math.sqrt(mean(a.map((x) => (x - m) ** 2))) || 1; };
+const quant = (a, q) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : 0; };
+const dateStr = (t) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const cleanName = (s) => String(s || "").replace(/^(FRS PRESENTS:|FRS OFFICAL:|FRS OFFICIAL:)\s*/i, "").trim();
+const titleCase = (s) => (/[a-z]/.test(s) ? s : s.split(/(\s+)/).map((w) => (/\d/.test(w) || /^(WCP|FRS|FRC|FTC|PNW|USA|UK)$/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase())).join(""));
+const shortEv = (h) => cleanName(h.parent).replace(/^WCP\s*/i, "").replace(/ TOURNAMENT| EVENT/i, "").trim();
+const evTag = (h) => titleCase(shortEv(h).split(/\s+/)[0]) + (h.division ? " · " + titleCase(h.division) : "");
+const erf = (x) => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+const Phi = (z) => 0.5 * (1 + erf(z / Math.SQRT2));
+
+/* ───────────────── 1. Index every past match (official + community) ───────────────── */
+const NOW = D.fetchedAt, DAY = 864e5;
+// Recency weight: a straight line from full weight today down to 1/10 at 30 days old; anything older stays at 1/10.
+const rw = (t) => Math.max(0.1, 1 - 0.9 * Math.max(0, (NOW - (t || 0)) / DAY) / 30);
+// Profiles store their latest matches as compact arrays; turn them back into objects.
+for (const p of Object.values(D.profiles)) p.recent = (p.recent || []).map((m) => (Array.isArray(m) ? { at: m[0], team: m[1], s: m[2], a: m[3], mates: m[4] || [], foes: m[5] || [], ranked: !!m[6], event: !!m[7] } : m));
+const PE = {};
+const ensure = (n) => (PE[n] ||= { events: [], quals: [], playoffs: [], cEvents: [], cGames: [], finals: [] });
+const histSorted = [...D.history].sort((a, b) => b.date - a.date);
+const OFFICIAL_H = D.history.filter((h) => !h.community);
+for (const h of histSorted) {
+  const teamOf = {}; h.teams.forEach((t) => t.members.forEach((m) => (teamOf[m] = t)));
+  const placeOf = {}; (h.placings || []).forEach((p) => p.teams.forEach((t) => (placeOf[t] = p.place)));
+  if (h.community) {
+    const nTeams = h.teams.filter((t) => t.members.length).length;
+    for (const t of h.teams) for (const n of t.members) ensure(n).cEvents.push({ h, team: t.name, place: placeOf[t.id] || null, of: nTeams });
+    for (const s of h.bracket) {
+      const A = h.teams.find((t) => t.id === s.a), B = h.teams.find((t) => t.id === s.b);
+      if (!A || !B) continue;
+      s.games.forEach((g, gi) => { if (!g.score) return; for (const [T, O, i] of [[A, B, 0], [B, A, 1]]) for (const n of T.members) ensure(n).cGames.push({ h, label: (s.label || s.id) + (s.games.length > 1 ? " G" + (gi + 1) : ""), team: T.name, oppM: O.members, my: g.score[i], their: g.score[1 - i], res: g.winner ? (g.winner === (i ? "b" : "a") ? "W" : "L") : "T" }); });
+    }
+    for (const q of h.quals) {
+      if (!q.score) continue;
+      for (const [arr, opp, i] of [[q.red, q.blue, 0], [q.blue, q.red, 1]]) for (const n of arr) {
+        if (q.absent.includes(n)) continue;
+        ensure(n).cGames.push({ h, label: "Q" + q.n, team: arr.filter((x) => x !== n).join(", ") || "solo", oppM: opp, my: q.score[i], their: q.score[1 - i], res: q.result === (i ? "b" : "a") ? "W" : q.result && q.result !== "t" && q.result !== "tie" ? "L" : "T" });
+      }
+    }
+    continue;
+  }
+  if (h.finals) for (const t of h.teams) for (const n of t.members) if (n !== t.bench && placeOf[t.id]) ensure(n).finals.push({ h, place: placeOf[t.id], team: t.name });
+  const of = h.rankings.length;
+  for (const r of h.rankings) {
+    if (r.bot) continue;
+    const t = teamOf[r.name];
+    const al = h.alliances.find((a) => a.captain === r.name || a.picks.includes(r.name));
+    ensure(r.name).events.push({
+      h, rank: r.rank, of, rp: r.rp, avgRp: r.avgRp, w: r.w, l: r.l, t: r.t, played: r.played,
+      avgOwn: r.avgOwn, avgScore: r.avgScore, avgAuto: r.avgAuto,
+      alliance: al ? al.n : null, role: al ? (al.captain === r.name ? "Captain" : "Pick " + (al.picks.indexOf(r.name) + 1)) : null,
+      place: t ? placeOf[t.id] : null, champion: t && placeOf[t.id] === 1,
+    });
+  }
+  for (const q of h.quals) {
+    if (!q.score) continue;
+    for (const [side, arr, i] of [["red", q.red, 0], ["blue", q.blue, 1]]) {
+      const opp = i ? q.red : q.blue;
+      const res = q.result === "tie" || q.result === "t" ? "T" : (q.result === (i ? "b" : "a") ? "W" : (q.result ? "L" : "T"));
+      for (const n of arr) {
+        if (q.absent.includes(n)) continue;
+        ensure(n).quals.push({ h, q, side, partners: arr.filter((x) => x !== n), opps: opp, my: q.score[i], their: q.score[1 - i], res, rp: q.rp?.[i], bonus: q.bonuses?.[i] || [] });
+      }
+    }
+  }
+  for (const s of h.bracket) {
+    const A = h.teams.find((t) => t.id === s.a), B = h.teams.find((t) => t.id === s.b);
+    if (!A || !B) continue;
+    s.games.forEach((g, gi) => {
+      if (!g.score) return;
+      for (const [T, O, i] of [[A, B, 0], [B, A, 1]]) for (const n of T.members) {
+        if (n === T.bench) continue;
+        ensure(n).playoffs.push({ h, s, gi, team: T.name, opp: O.name, oppM: O.members, my: g.score[i], their: g.score[1 - i], res: g.winner ? (g.winner === (i ? "b" : "a") ? "W" : "L") : "T" });
+      }
+    });
+  }
+}
+
+/* ───────────────── 2. Match rating: points each driver adds, solved match by match ───────────────── */
+// Every match we know about becomes two rows (one per alliance): the drivers on it and the points it scored.
+// A ridge regression then finds how many points each driver adds. Each match is weighted by its own date
+// (full weight today, 1/10 from a month old), and 1v1 games count less than team games.
+const MR = (() => {
+  const rows = [], seenM = new Set();
+  const push = (ps, score, w) => { ps = ps.filter(Boolean); if (ps.length && score != null && w > 0) rows.push([ps, score, w]); };
+  for (const h of D.history) {
+    const cw = h.community ? 0.8 : 1;
+    for (const q of h.quals) {
+      if (!q.score) continue;
+      const w = cw * rw(q.at || h.date);
+      push(q.red.filter((n) => !q.absent.includes(n)), q.score[0], w);
+      push(q.blue.filter((n) => !q.absent.includes(n)), q.score[1], w);
+    }
+    for (const s of h.bracket) {
+      const A = h.teams.find((t) => t.id === s.a), B = h.teams.find((t) => t.id === s.b);
+      if (!A || !B) continue;
+      for (const g of s.games) if (g.score) {
+        const w = cw * rw(h.date);
+        push(A.members.filter((n) => n !== A.bench), g.score[0], w);
+        push(B.members.filter((n) => n !== B.bench), g.score[1], w);
+      }
+    }
+  }
+  for (const [owner, p] of Object.entries(D.profiles)) for (const m of p.recent) {
+    if (m.event || !m.foes.length) continue; // event games are already counted above; solo runs have no opponent
+    const mine = [owner, ...m.mates], key = m.at + "|" + [...mine, ...m.foes].sort().join(",");
+    if (seenM.has(key)) continue;
+    seenM.add(key);
+    const w = rw(m.at) * (mine.length === 1 && m.foes.length === 1 ? 0.4 : 1);
+    push(mine, m.s, w); push(m.foes, m.a, w);
+  }
+  const idx = new Map(); rows.forEach(([ps]) => ps.forEach((p) => idx.has(p) || idx.set(p, idx.size)));
+  const N = idx.size, mu = mean(rows.map((r) => r[1] / r[0].length));
+  const lam = 2, x = new Float64Array(N).fill(mu), cnt = new Float64Array(N), wsum = new Float64Array(N);
+  rows.forEach(([ps, , w]) => ps.forEach((p) => { cnt[idx.get(p)]++; wsum[idx.get(p)] += w; }));
+  const byP = Array.from({ length: N }, () => []); rows.forEach((r, ri) => r[0].forEach((p) => byP[idx.get(p)].push(ri)));
+  const pred = rows.map(([ps]) => ps.length * mu);
+  for (let it = 0; it < 50; it++) for (let j = 0; j < N; j++) {
+    let num = lam * mu, den = lam;
+    for (const ri of byP[j]) { const w = rows[ri][2]; num += w * (rows[ri][1] - (pred[ri] - x[j])); den += w; }
+    const d = num / den - x[j];
+    if (d) { for (const ri of byP[j]) pred[ri] += d; x[j] += d; }
+  }
+  const out = {}; idx.forEach((j, p) => (out[p] = { opr: x[j], n: cnt[j], w: wsum[j] }));
+  out._rows = rows.length; return out;
+})();
+const OPR = MR;
+
+/* ───────────────── 3. Every known driver + one global scout score ───────────────── */
+const allNames = new Set([...Object.keys(D.profiles), ...Object.keys(PE).filter((n) => PE[n].events.length || D.profiles[n])]);
+D.events.forEach((e) => { e.entrants.forEach((t) => t.members.forEach((m) => allNames.add(m))); e.divisions.forEach((d) => d.drivers.forEach((n) => allNames.add(n))); });
+const Z4 = [0, 0, 0, 0];
+function build(n) {
+  const p = D.profiles[n] || { name: n, ranked: {}, awards: [], recent: [] };
+  const H = PE[n] || { events: [], quals: [], playoffs: [], cEvents: [], cGames: [], finals: [] };
+  const st = p.st || { solo: Z4, multi: Z4, ranked: Z4, games: 0, hours: 0 };
+  // Own scoring: official events (recency-weighted) + the rest of frsim's per-driver event points.
+  let ownW = 0, ownS = 0, offPlayed = 0, offSum = 0;
+  for (const e of H.events) if (e.avgOwn != null && e.played) { const w = e.played * rw(e.h.date); ownW += w; ownS += w * e.avgOwn; offPlayed += e.played; offSum += e.avgOwn * e.played; }
+  const own = ownW ? ownS / ownW : null, ownN = offPlayed;
+  // Ranked ladder
+  const r3 = p.ranked?.["3v3"], r2 = p.ranked?.["2v2"], r1 = p.ranked?.["1v1"];
+  // Blend the ladders: 3v3 counts most, 2v2 a bit less, 1v1 much less (and its rating is scaled down),
+  // each also weighted by how many games back it up.
+  let rating = null, ratingSrc = null;
+  { let s = 0, w = 0; const used = [];
+    for (const [m, mw, sc, lab] of [[r3, 1, 1, "3v3"], [r2, 0.8, 1, "2v2"], [r1, 0.3, 0.9, "1v1"]]) if (m?.placed) { const ww = mw * (0.15 + Math.min(1, (m.games || 0) / 40)); s += ww * m.rating * sc; w += ww; used.push(lab); }
+    if (w) { rating = s / w; ratingSrc = used.join("+"); } }
+  // Win rate over every match we know about, recent event matches weighted up
+  const qW = H.quals.filter((q) => q.res === "W").length, qL = H.quals.filter((q) => q.res === "L").length;
+  const pW = H.playoffs.filter((q) => q.res === "W").length, pL = H.playoffs.filter((q) => q.res === "L").length;
+  const cW = H.cGames.filter((q) => q.res === "W").length, cL = H.cGames.filter((q) => q.res === "L").length;
+  // Win rate, match by match: each game weighted by its own date; event games count more, 1v1s less.
+  let wW = 1, wN = 2;
+  for (const m of H.quals) { const w = 1.5 * rw(m.q.at || m.h.date); if (m.res !== "T") { wN += w; if (m.res === "W") wW += w; } }
+  for (const m of H.playoffs) { const w = 1.5 * rw(m.h.date); if (m.res !== "T") { wN += w; if (m.res === "W") wW += w; } }
+  for (const m of H.cGames) { const w = rw(m.h.date); if (m.res !== "T") { wN += w; if (m.res === "W") wW += w; } }
+  for (const m of p.recent || []) { if (m.event || !m.foes.length || m.s === m.a) continue; const w = rw(m.at) * (m.mates.length === 0 && m.foes.length === 1 ? 0.4 : 1); wN += w; if (m.s > m.a) wW += w; }
+  const rk = st.ranked[0] ? st.ranked : ["1v1", "2v2", "3v3"].reduce((a, k) => { const m = p.ranked?.[k]; return m ? [a[0] + (m.games || 0), a[1] + (m.wins || 0), a[2] + (m.losses || 0), 0] : a; }, [0, 0, 0, 0]);
+  const winRate = wW / wN;
+  // Event results: qual rank + playoff depth per official event, community placings at a third of the weight
+  let rS = 0, rWt = 0;
+  for (const e of H.events) { const w = rw(e.h.date); rS += w * (0.65 * (e.of > 1 ? (e.of - e.rank) / (e.of - 1) : 0.5) + 0.35 * (e.place ? Math.max(0, 1 - (e.place - 1) / 8) : 0)); rWt += w; }
+  for (const e of H.cEvents) if (e.place && e.of > 1) { const w = 0.35 * rw(e.h.date); rS += w * 0.85 * (1 - (e.place - 1) / (e.of - 1)); rWt += w; }
+  const wins = (p.awards || []).filter((a) => a.kind === "winner").length, fins = (p.awards || []).filter((a) => a.kind === "finalist").length;
+  const finBonus = H.finals.reduce((s, e) => s + (e.place === 1 ? 0.1 : e.place === 2 ? 0.05 : 0.02) * rw(e.h.date), 0);
+  const results = rWt ? (rS + 0.4 * 0.5) / (rWt + 0.5) + Math.min(0.4, 0.15 * wins + 0.07 * fins + finBonus) : null;
+  // Form: latest matches (newest weighted most) + 3v3 rating trend
+  const elo = (r3?.placed ? r3 : null)?.elo || [];
+  const trend = elo.length > 8 ? elo[elo.length - 1][1] - elo[Math.max(0, elo.length - 21)][1] : null;
+  const rec = [...(p.recent || [])].sort((a, b) => b.at - a.at);
+  let fW = 2, fN = 4; rec.forEach((m, i) => { if (m.s === m.a) return; const w = 1 - i * 0.025; fN += w; if (m.s > m.a) fW += w; });
+  const form = rec.length || trend != null ? fW / fN + (trend != null ? 0.1 * Math.tanh(trend / 150) : 0) : null;
+  // Experience: matches played, hours, events entered (official count double)
+  const evTotal = p.events?.events || H.events.length + H.cEvents.length, evOff = p.events?.official ?? H.events.length;
+  const games = st.games || rk[0] + st.multi[0] + st.solo[0];
+  const exp = 0.4 * Math.log1p(games) + 0.25 * Math.log1p(st.hours || 0) + 0.35 * Math.log1p(2 * evOff + evTotal);
+  const o = OPR[n];
+  const seen = Math.max(p.lastOnline || 0, rec[0]?.at || 0);
+  return {
+    name: n, p, H, team: p.frcTeam, region: p.region, hasProfile: !!D.profiles[n],
+    own, ownN, rating, ratingSrc, r1, r2, r3, winRate, results, form, exp, opr: o?.opr ?? null, oprN: o?.n || 0, oprW: o?.w || 0,
+    eventsN: H.events.length, cEventsN: H.cEvents.length, evTotal, qualsN: H.quals.length, playoffsN: H.playoffs.length,
+    bestRank: H.events.length ? H.events.reduce((b, e) => (e.rank / e.of < b.rank / b.of ? e : b)) : null,
+    wins, fins, trend, rkGames: rk[0], games, hours: st.hours || 0, seen,
+    recordQ: [qW, qL], recordP: [pW, pL], recordC: [cW, cL], recordR: [rk[1], rk[2]], recordAll: [qW + pW + cW + rk[1] + st.multi[1], qL + pL + cL + rk[2] + st.multi[2]],
+  };
+}
+const ALL = [...allNames].map(build);
+const W = { opr: 0.32, rating: 0.20, results: 0.18, win: 0.12, exp: 0.07, own: 0.06, form: 0.05 };
+(function score() {
+  const vals = (k) => ALL.filter((f) => f[k] != null).map((f) => f[k]);
+  const ownPrior = quant(vals("own"), 0.3), K = 8, ratPrior = quant(vals("rating"), 0.15), oprPrior = quant(vals("opr"), 0.3), resPrior = quant(vals("results"), 0.25), formPrior = quant(vals("form"), 0.4);
+  ALL.forEach((f) => {
+    f.m = {
+      own: f.own != null ? (f.own * f.ownN + ownPrior * K) / (f.ownN + K) : ownPrior * 0.95,
+      rating: f.rating ?? ratPrior, opr: f.opr ?? oprPrior * 0.97, results: f.results ?? resPrior * 0.9,
+      win: f.winRate, form: f.form ?? formPrior, exp: f.exp,
+    };
+  });
+  const st = {}; for (const k in W) { const a = ALL.map((f) => f.m[k]); st[k] = { m: mean(a), s: sd(a), sorted: [...a].sort((x, y) => x - y) }; }
+  const pcOf = (arr, v) => { let lo = 0, hi = arr.length; while (lo < hi) { const mid = (lo + hi) >> 1; arr[mid] < v ? (lo = mid + 1) : (hi = mid); } return lo / Math.max(1, arr.length - 1); };
+  ALL.forEach((f) => { f.pc = {}; f.comp = 0; for (const k in W) { f.comp += W[k] * (f.m[k] - st[k].m) / st[k].s; f.pc[k] = pcOf(st[k].sorted, f.m[k]); } });
+  // 50 = the median driver, 99 = the best, 1 = the lowest; straight lines in between.
+  const cs = ALL.map((f) => f.comp).sort((a, b) => a - b), cmed = cs[Math.floor(cs.length / 2)], cmax = cs[cs.length - 1], cmin = cs[0];
+  ALL.forEach((f) => {
+    f.score = Math.max(1, Math.min(99, Math.round(f.comp >= cmed ? 50 + (49 * (f.comp - cmed)) / (cmax - cmed || 1) : 50 - (49 * (cmed - f.comp)) / (cmed - cmin || 1))));
+    const data = f.ownN + f.rkGames * 0.15 + f.eventsN * 4 + f.cEventsN + f.games * 0.02;
+    f.conf = data >= 60 ? 4 : data >= 30 ? 3 : data >= 10 ? 2 : data > 0 ? 1 : 0;
+  });
+  ALL.sort((a, b) => b.score - a.score || b.comp - a.comp);
+  ALL.forEach((f, i) => (f.globalRank = i + 1));
+})();
+const byName = Object.fromEntries(ALL.map((f) => [f.name, f]));
+
+// Expected points a driver adds to an alliance (xPts): OPR where there's enough official data,
+// otherwise mapped from own scoring / ranked rating onto the OPR scale.
+const XM = (() => {
+  const lin = (pairs) => { const mx = mean(pairs.map((p) => p[0])), my = mean(pairs.map((p) => p[1])); let a = 0, b = 0; pairs.forEach(([x, y]) => { a += (x - mx) * (y - my); b += (x - mx) ** 2; }); const k = b ? a / b : 0; return (v) => my + k * (v - mx); };
+  const base = ALL.filter((f) => f.opr != null && f.oprN >= 8);
+  const fo = lin(base.filter((f) => f.own != null).map((f) => [f.own, f.opr])), fr = lin(base.filter((f) => f.rating != null).map((f) => [f.rating, f.opr]));
+  const prior = quant(ALL.filter((f) => f.opr != null).map((f) => f.opr), 0.3);
+  ALL.forEach((f) => {
+    // Blend every estimate we have, each weighted by how much evidence is behind it.
+    const est = [[prior, 0.15]];
+    if (f.opr != null) est.push([f.opr, (2 * f.oprW) / (f.oprW + 4)]);
+    if (f.own != null) est.push([fo(f.own), (0.4 * f.ownN) / (f.ownN + 10)]);
+    if (f.rating != null) est.push([fr(f.rating), 0.25]);
+    const tw = est.reduce((s, e) => s + e[1], 0);
+    f.xpts = est.reduce((s, e) => s + e[0] * e[1], 0) / tw;
+  });
+  const xs = ALL.map((f) => f.xpts).sort((a, b) => a - b);
+  ALL.forEach((f) => (f.pc.xpts = xs.findIndex((v) => v >= f.xpts) / Math.max(1, xs.length - 1)));
+  const res = []; let hit = 0, dec = 0;
+  for (const h of OFFICIAL_H) for (const q of h.quals) {
+    if (!q.score) continue;
+    const s = (arr) => arr.filter((n) => !q.absent.includes(n)).reduce((t, n) => t + (byName[n]?.xpts || 0), 0);
+    const pm = s(q.red) - s(q.blue), am = q.score[0] - q.score[1];
+    res.push(am - pm); if (am) { hit += (pm > 0) === (am > 0); dec++; }
+  }
+  return { sigma: sd(res) * 1.1, n: res.length, acc: hit / Math.max(1, dec) };
+})();
+const allyPts = (names) => names.reduce((s, n) => s + (byName[n]?.xpts || 0), 0);
+const winProb = (a, b) => Phi((allyPts(a) - allyPts(b)) / XM.sigma);
+
+const tierOf = (s) => (s >= 80 ? ["Elite", "t-elite"] : s >= 66 ? ["Strong", "t-strong"] : s >= 52 ? ["Solid", "t-solid"] : s >= 38 ? ["Developing", "t-dev"] : ["Unproven", "t-low"]);
+
+/* ───────────────── 4. Event context ───────────────── */
+const liveSt = new Set(["live", "running", "quals", "playoffs", "selection"]);
+const stCls = (e) => (e.status === "done" || e.status === "cancelled" ? "done" : liveSt.has(e.status) || (e.status === "open" && e.startsAt < Date.now()) ? "live" : "up");
+const stTxt = (e) => (e.status === "done" ? "Finished" : e.status === "cancelled" ? "Cancelled" : stCls(e) === "live" ? "Live" : "Upcoming");
+const EVENTS = [...D.events].sort((a, b) => { const o = { live: 0, up: 1, done: 2 }; return o[stCls(a)] - o[stCls(b)] || (stCls(a) === "done" ? b.startsAt - a.startsAt : a.startsAt - b.startsAt); });
+let SHOWC = localStorage.getItem("scout-community") === "1";
+const visEvents = () => EVENTS.filter((e) => SHOWC || e.official || e === EV);
+let ME = localStorage.getItem("scout-me") || "";
+const meF = () => byName[ME] || null;
+const evNames = (e) => { const s = new Set(); e.entrants.forEach((t) => t.members.forEach((m) => s.add(m))); e.divisions.forEach((d) => d.drivers.forEach((n) => s.add(n))); return [...s]; };
+const evKind = (e) => (e.style === "bracket" ? `${e.size ? e.size + "v" + e.size + " " : ""}bracket` : `FRC-style${e.divisionNames.length ? " · " + e.divisionNames.length + " divisions" : ""}`);
+let EV = null, field = [];
+function setEvent(id) {
+  EV = EVENTS.find((e) => e.id === id) || null;
+  ALL.forEach((f) => { f.division = null; f.live = null; f.checkedIn = undefined; f.entTeam = null; });
+  let names;
+  if (!EV) names = ALL.map((f) => f.name);
+  else {
+    names = evNames(EV);
+    EV.entrants.forEach((t) => t.members.forEach((m) => { const f = byName[m]; if (f) { f.entTeam = t; f.checkedIn = t.checkedIn; if (t.division) f.division = t.division; } }));
+    EV.divisions.forEach((d) => { d.drivers.forEach((n) => byName[n] && (byName[n].division = d.name)); d.rankings.forEach((r) => byName[r.name] && (byName[r.name].live = { ...r, of: d.rankings.length, where: d.name })); });
+    EV.rankings.forEach((r) => byName[r.name] && (byName[r.name].live = { ...r, of: EV.rankings.length }));
+  }
+  field = names.map((n) => byName[n]).filter(Boolean).sort((a, b) => b.score - a.score || b.comp - a.comp);
+  field.forEach((f, i) => (f.fieldRank = i + 1));
+  localStorage.setItem("scout-event", EV ? EV.id : "all");
+}
+const groupTab = () => (!EV ? null : EV.style === "bracket" ? "Teams" : EV.divisionNames.length ? "Divisions" : "Alliances");
+function groups() {
+  if (!EV) return [];
+  const mk = (name, members, src) => { const top = [...members].sort((a, b) => b.score - a.score); return { name, members: top, depth: mean(top.slice(0, 24).map((f) => f.score)), elite: top.filter((f) => f.score >= 80).length, fav: top[0], src }; };
+  if (EV.divisionNames.length) return EV.divisionNames.map((dn) => mk(dn, field.filter((f) => f.division && f.division.toLowerCase() === dn.toLowerCase()), EV.divisions.find((d) => d.name.toLowerCase() === dn.toLowerCase())));
+  return [mk("Whole event", field, { alliances: EV.alliances, teams: EV.entrants, placings: EV.placings, rankings: EV.rankings })];
+}
+
+/* ───────────────── 5. UI helpers ───────────────── */
+const scChip = (s) => `<span class="sc ${tierOf(s)[1]}">${s}</span>`;
+const confBars = (c) => `<span class="conf" title="Data confidence ${c}/4">${[1, 2, 3, 4].map((i) => `<i class="${i <= c ? "on" : ""}"></i>`).join("")}</span>`;
+const rankCls = (r) => !r ? "r-oth" : /Einstein/.test(r) ? "r-ein" : /Champion/.test(r) ? "r-cha" : /Diamond/.test(r) ? "r-dia" : /Platinum/.test(r) ? "r-pla" : /Gold/.test(r) ? "r-gol" : /Silver/.test(r) ? "r-sil" : "r-oth";
+const rankBadge = (m, label) => m?.placed ? `<span class="rankb ${rankCls(m.rank)}">${label ? label + " · " : ""}${esc(m.rank)} <span class="mono dim">${m.rating}</span></span>` : `<span class="rankb r-oth">${label ? label + " · " : ""}unplaced</span>`;
+const teamTag = (t) => (t ? `<span class="team">${t}</span>` : "");
+const trendTag = (t) => (t == null ? '<span class="dim">—</span>' : t > 15 ? `<span class="up">▲ ${t}</span>` : t < -15 ? `<span class="down">▼ ${-t}</span>` : `<span class="mute">● ${t > 0 ? "+" : ""}${t}</span>`);
+const nameLink = (n) => (byName[n] ? `<span class="lnk" data-p="${esc(n)}">${esc(n)}</span>` : `<span class="mute">${esc(n)}</span>`);
+const stars = new Set(JSON.parse(localStorage.getItem("corgi-stars") || "[]"));
+const starBtn = (n) => `<button class="star ${stars.has(n) ? "on" : ""}" data-star="${esc(n)}" title="Add to pick list">★</button>`;
+const ordinal = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
+const signed = (n) => (n >= 0 ? "+" : "") + fmt(n);
+const tip = $("#tip");
+document.addEventListener("mousemove", (e) => { tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY + 12 + "px"; });
+$("#dl-all").innerHTML = ALL.map((f) => `<option value="${esc(f.name)}">`).join("");
+
+/* ───────────────── 6. Views ───────────────── */
+let view = "overview", divSel = null;
+const S = { sort: "score", dir: -1, q: "", filter: "all" };
+const RK = { region: "all", active: "all", ranked: false, q: "", limit: 200 };
+const ago = (t) => { const d = (NOW - t) / DAY; return d < 1 ? "today" : d < 2 ? "1 day" : d < 60 ? Math.floor(d) + " days" : Math.floor(d / 30) + " mo"; };
+const CMP = JSON.parse(localStorage.getItem("scout-compare") || "[]").filter((n) => byName[n]);
+const PRED = JSON.parse(localStorage.getItem("scout-pred") || '{"red":["","",""],"blue":["","",""]}');
+const save = () => { localStorage.setItem("scout-compare", JSON.stringify(CMP)); localStorage.setItem("scout-pred", JSON.stringify(PRED)); };
+
+function navHtml() {
+  const g = groupTab();
+  const items = [["rankings", "Rankings"], ["me", "You"], ["events", "Events"], ["overview", "Overview"], ...(g ? [["groups", g]] : []), ["drivers", "Drivers"], ["compare", "Compare"], ["predict", "Predict"], ["picks", "Pick list"], ["method", "Method"]];
+  if (view === "groups" && !g) view = "overview";
+  return items.map(([k, l]) => `<button data-v="${k}" class="${view === k ? "on" : ""}">${l}</button>`).join("");
+}
+function render() {
+  $("#nav").innerHTML = navHtml();
+  const m = meF();
+  $("#mebtn").className = "mebtn" + (m ? "" : " unset");
+  $("#mebtn").innerHTML = m ? `<span class="av">${esc(m.name.charAt(0).toUpperCase())}</span>${esc(m.name)} <span class="mono dim">#${m.globalRank}</span>` : `<span class="av">?</span>Which driver are you?`;
+  const noHero = view === "rankings" || view === "me";
+  $("#app").innerHTML = (noHero ? "" : hero()) + ({ rankings: vRank, me: vMe, events: vEvents, overview: vOverview, groups: vGroups, drivers: vDrivers, compare: vCompare, predict: vPredict, picks: vPicks, method: vMethod }[view])();
+  after();
+}
+
+function evOptions() {
+  const grp = (k, label) => { const l = visEvents().filter((e) => stCls(e) === k); return l.length ? `<optgroup label="${label}">${l.map((e) => `<option value="${e.id}" ${EV === e ? "selected" : ""}>${esc(cleanName(e.name))} · ${e.startsAt ? dateStr(e.startsAt) : "—"}</option>`).join("")}</optgroup>` : ""; };
+  return `<option value="all" ${!EV ? "selected" : ""}>Every driver on frsim (${fmt(ALL.length)})</option>` + grp("live", "Live now") + grp("up", "Upcoming") + grp("done", "Finished");
+}
+function hero() {
+  let h1, p, right = "";
+  if (!EV) {
+    h1 = `Every <span>frsim driver</span>`;
+    p = `All ${fmt(field.length)} REBUILT drivers we could find, on one scale. Pick an event above to scout its field, or open Rankings for the full leaderboard.`;
+  } else {
+    const t = EV.startsAt - Date.now(), st = stCls(EV);
+    h1 = `<span>${esc(titleCase(cleanName(EV.name)))}</span>`;
+    const drawn = EV.divisions.some((d) => d.drivers.length);
+    p = `${evKind(EV)} · ${field.length} drivers in ${EV.entrants.length} ${EV.style === "bracket" ? "teams" : "entries"}${EV.official ? " · official" : ""}. ` +
+      (EV.divisionNames.length && !drawn && EV.status === "open" ? `Divisions (${EV.divisionNames.map(titleCase).join(", ")}) are drawn at random when check-in closes.` : "Click any driver for every match they've played.");
+    right = EV.status === "done" ? `<div class="count"><div class="l">Champion</div><div class="t" style="font-size:20px">${esc(EV.champion || (EV.divisions.find((d) => d.champion)?.champion) || "—")}</div></div>`
+      : `<div class="count"><div class="l">${st === "up" ? "Starts in" : "Started"}</div><div class="t" id="cd">${t > 0 ? cd(t) : new Date(EV.startsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div></div>`;
+  }
+  return `<div class="hero"><div><div class="evsel">Scouting <select id="evpick">${evOptions()}</select></div><h1>${h1}</h1><p>${p}</p></div>${right}</div>`;
+}
+const cd = (t) => { const s = Math.max(0, Math.floor(t / 1000)), d = Math.floor(s / 86400); return (d ? d + "d " : "") + `${Math.floor((s % 86400) / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
+setInterval(() => { const el = $("#cd"); const t = EV ? EV.startsAt - Date.now() : 0; if (el && t > 0) el.textContent = cd(t); }, 1000);
+
+function vRank() {
+  const regions = [...new Set(ALL.map((f) => f.region).filter(Boolean))].sort();
+  let list = ALL;
+  if (RK.region !== "all") list = list.filter((f) => f.region === RK.region);
+  if (RK.active !== "all") list = list.filter((f) => f.seen && NOW - f.seen < +RK.active * DAY);
+  if (RK.ranked) list = list.filter((f) => f.rating != null);
+  const q = RK.q.trim().toLowerCase();
+  if (q) list = list.filter((f) => f.name.toLowerCase().includes(q) || String(f.team || "").includes(q));
+  const m = meF();
+  const podium = ALL.slice(0, 3);
+  const medal = ["🥇", "🥈", "🥉"];
+  return `<div class="hero"><div><h1>Driver <span>rankings</span></h1><p>Every REBUILT driver we could find on frsim (${fmt(ALL.length)}), ranked by scout score. It counts ranked play, every match they've played, experience and every event, with recent results weighted a bit higher. Blocks count for nothing.</p></div></div>
+  <div class="grid" style="grid-template-columns:repeat(3,1fr) 1.2fr">
+    ${podium.map((f, i) => `<div class="card" data-p="${esc(f.name)}" style="cursor:pointer"><h3>${medal[i]} #${i + 1} overall</h3><div style="font-size:20px;font-weight:800">${esc(f.name)}${teamTag(f.team)}</div><div class="meta" style="display:flex;gap:8px;margin-top:10px;align-items:center">${scChip(f.score)}${f.r3?.placed ? rankBadge(f.r3) : ""}</div></div>`).join("")}
+    <div class="card" ${m ? `data-p="${esc(m.name)}" style="cursor:pointer;border-color:var(--acc)"` : `data-v2="me" style="cursor:pointer"`}><h3>You</h3>${m ? `<div class="bigrank">#${m.globalRank}<small>of ${fmt(ALL.length)} · top ${Math.max(1, Math.ceil((m.globalRank / ALL.length) * 100))}%</small></div><div class="mute" style="margin-top:8px">${esc(m.name)} · ${scChip(m.score)}</div>` : `<div class="mute">Tell the site which driver you are to see your rank here.</div><button class="btn" style="margin-top:10px">Set your driver</button>`}</div>
+  </div>
+  <section><div class="tools">
+    <div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="rq" placeholder="Find a driver or team number" value="${esc(RK.q)}"></div>
+    <select class="selbox" id="rkregion"><option value="all">All regions</option>${regions.map((r) => `<option ${RK.region === r ? "selected" : ""}>${esc(r)}</option>`).join("")}</select>
+    <select class="selbox" id="rkactive">${[["all", "Any time"], ["7", "Played in the last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"]].map(([v, l]) => `<option value="${v}" ${RK.active === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+    <span class="toggle ${RK.ranked ? "on" : ""}" data-rkranked><i></i>Ranked players only</span>
+    ${m ? `<button class="btn" data-findme>Find me</button>` : ""}
+    <span class="mute" style="margin-left:auto">${fmt(list.length)} drivers</span></div>
+  ${driverTable(list, { global: true, limit: RK.limit, more: true })}</section>`;
+}
+
+function projectRole(f) {
+  const g = groups().find((x) => x.members.includes(f));
+  if (!g) return null;
+  const nA = EV.alliancesN || 8;
+  const pool = g.members.some((x) => x.checkedIn) ? g.members.filter((x) => x.checkedIn) : [...g.members];
+  const caps = pool.slice(0, nA).map((c) => [c]), rest = pool.slice(nA);
+  for (let round = 0; round < 3; round++) { const order = round % 2 ? [...caps].reverse() : caps; for (const a of order) { const p = rest.shift(); if (p) a.push(p); } }
+  const ai = caps.findIndex((a) => a.includes(f));
+  if (ai < 0) return { g, text: "Not projected to be picked", al: null };
+  const j = caps[ai].indexOf(f);
+  return { g, text: j === 0 ? `Captain of alliance ${ai + 1}` : j === 3 ? `Backup on alliance ${ai + 1}` : `Pick ${j} on alliance ${ai + 1}`, al: caps[ai] };
+}
+function vMe() {
+  const m = meF();
+  const picker = `<div class="card" style="max-width:620px"><h3>Which driver are you?</h3><div style="display:flex;gap:8px"><input class="pickin" id="mein" list="dl-all" placeholder="Your frsim name" value="${esc(ME)}"><button class="btn" data-meset>Save</button>${ME ? '<button class="btn" data-meclear>Clear</button>' : ""}</div><p class="note" style="margin:10px 0 0">Saved in this browser. Your row gets highlighted everywhere, and this page shows where you stand.</p></div>`;
+  if (!m) return `<div class="hero"><div><h1>Your <span>scouting report</span></h1><p>Pick your frsim name to see your overall rank, where you'd land in an event, and your best partners.</p></div></div><section>${picker}${ME ? `<div class="empty" style="margin-top:14px"><h4>"${esc(ME)}" isn't in the data yet</h4>Check the spelling (names are case-sensitive), or add yourself and reload:<br><br><code>node fetch.mjs --me "${esc(ME)}"</code></div>` : ""}</section>`;
+  const f = m, [tn, tc] = tierOf(f.score);
+  const reg = f.region ? ALL.filter((x) => x.region === f.region) : [];
+  const L = { own: "Scoring", rating: "Ranked rating", win: "Win rate", opr: "Match rating", results: "Event results", exp: "Experience", form: "Recent form" };
+  const comps = Object.keys(W).map((k) => [k, f.pc[k]]).sort((a, b) => b[1] - a[1]);
+  // partners and opponents, from official quals + latest frsim matches
+  const P = {}, O = {};
+  const add = (map, n, r) => { if (!n || n === f.name) return; const e = (map[n] ||= { n, g: 0, w: 0, l: 0 }); e.g++; if (r === "W") e.w++; if (r === "L") e.l++; };
+  f.H.quals.forEach((q) => { q.partners.forEach((n) => add(P, n, q.res)); q.opps.forEach((n) => add(O, n, q.res)); });
+  f.H.playoffs.forEach((q) => (q.oppM || []).forEach((n) => add(O, n, q.res)));
+  (f.p.recent || []).forEach((r) => { const res = r.s > r.a ? "W" : r.s < r.a ? "L" : "T"; r.mates.forEach((n) => add(P, n, res)); r.foes.forEach((n) => add(O, n, res)); });
+  const rel = (map, sort) => Object.values(map).sort(sort).slice(0, 8);
+  const relTbl = (rows, label) => rows.length ? `<table class="mini"><thead><tr><th>${label}</th><th class="num">Games</th><th class="num">W-L</th><th class="num">Win %</th><th class="num">Their score</th></tr></thead><tbody>${rows.map((e) => `<tr><td>${nameLink(e.n)}</td><td class="num mono">${e.g}</td><td class="num mono">${e.w}-${e.l}</td><td class="num mono">${pct(e.w / Math.max(1, e.w + e.l))}</td><td class="num">${byName[e.n] ? scChip(byName[e.n].score) : "—"}</td></tr>`).join("")}</tbody></table>` : `<div class="mute">Not enough shared matches yet.</div>`;
+  const i = f.globalRank - 1, near = ALL.slice(Math.max(0, i - 4), i + 5);
+  let evBlock = "";
+  if (EV && field.includes(f)) {
+    const pr = groupTab() !== "Teams" ? projectRole(f) : null;
+    const pool = pr ? pr.g.members : field;
+    const threats = pool.filter((x) => x !== f).slice(0, 5);
+    const team = EV.style === "bracket" && f.entTeam ? teamRows().findIndex((r) => r.t === f.entTeam) : -1;
+    evBlock = `<div class="card" style="border-color:var(--acc)"><h3>At ${esc(titleCase(cleanName(EV.name)))} <span class="sp">${stTxt(EV)}</span></h3>
+      <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+        <div><div class="bigrank" style="font-size:32px">#${f.fieldRank}<small>of ${field.length} in the field</small></div></div>
+        <div><div class="mute" style="font-size:12px">${pr ? esc(titleCase(pr.g.name)) + (EV.divisionNames.length ? " division" : "") : f.division ? esc(titleCase(f.division)) + " division" : "Division"}</div><div style="font-size:17px;font-weight:700;margin-top:4px">${pr ? `#${pr.g.members.indexOf(f) + 1} of ${pr.g.members.length}` : EV.divisionNames.length ? "Not drawn yet" : "—"}</div></div>
+        <div><div class="mute" style="font-size:12px">${team >= 0 ? "Team power rank" : "Projected at alliance selection"}</div><div style="font-size:17px;font-weight:700;margin-top:4px">${team >= 0 ? `#${team + 1} of ${teamRows().length} · ${esc(f.entTeam.name)}` : pr ? pr.text : EV.divisionNames.length ? "Once divisions are drawn" : "—"}</div>${f.live ? `<div class="mute" style="margin-top:4px">Actual rank ${f.live.rank}/${f.live.of}</div>` : ""}</div>
+      </div>
+      ${pr?.al ? `<div class="sub" style="margin-top:18px">Your projected alliance</div><div style="display:flex;gap:14px;flex-wrap:wrap">${pr.al.map((x) => `<span>${nameLink(x.name)} ${scChip(x.score)}</span>`).join("")}</div>` : ""}
+      <div class="sub" style="margin-top:18px">Biggest threats ${pr && EV.divisionNames.length ? "in your division" : "in the field"}</div><div style="display:flex;gap:14px;flex-wrap:wrap">${threats.map((x) => `<span>${nameLink(x.name)} ${scChip(x.score)}</span>`).join("")}</div>
+      <div style="margin-top:16px"><button class="btn" data-predadd="red:${esc(f.name)}">Put me in the predictor</button></div></div>`;
+  } else if (EV) evBlock = `<div class="empty" style="padding:20px">You're not entered in ${esc(titleCase(cleanName(EV.name)))}. Pick another event at the top of the Overview tab to see where you'd stand.</div>`;
+  return `<div class="hero"><div><h1>Your <span>scouting report</span></h1><p>${esc(f.name)}: how you rank against every REBUILT driver, and in the event you're scouting.</p></div></div>
+  <div class="card"><div class="mehero">
+    <div class="ring" style="width:110px;height:110px"><svg width="110" height="110"><circle cx="55" cy="55" r="48" stroke="#242a38" stroke-width="9" fill="none"/><circle cx="55" cy="55" r="48" stroke="#ff9a3c" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="${(2 * Math.PI * 48 * f.score) / 100} ${2 * Math.PI * 48}"/></svg><div class="n"><div>${f.score}<small>scout</small></div></div></div>
+    <div><div style="font-size:26px;font-weight:800;letter-spacing:-.5px">${esc(f.name)}${teamTag(f.team)}</div>
+      <div class="meta" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><span class="sc ${tc}" style="height:22px;font-size:11px">${tn.toUpperCase()}</span>${f.region ? `<span class="chip">${esc(f.region)} · #${reg.indexOf(f) + 1} of ${reg.length}</span>` : ""}${rankBadge(f.r3, "3v3")}${rankBadge(f.r2, "2v2")}${rankBadge(f.r1, "1v1")}</div>
+      <div class="meta" style="display:flex;gap:8px;margin-top:12px"><button class="btn sm" data-p="${esc(f.name)}">Full profile & every match</button><button class="btn sm" data-cmpadd="${esc(f.name)}">+ Compare</button><button class="btn sm" data-meclear>Not you?</button></div></div>
+    <div style="text-align:right"><div class="mute" style="font-size:12px;text-transform:uppercase;letter-spacing:1.2px">Overall rank</div><div class="bigrank">#${f.globalRank}</div><div class="mute">of ${fmt(ALL.length)} · top ${Math.max(1, Math.ceil((f.globalRank / ALL.length) * 100))}%</div></div>
+  </div></div>
+  ${evBlock ? `<section>${evBlock}</section>` : ""}
+  <section><div class="sw">
+    <div class="card"><h3>Where your score comes from <span class="sp">percentile vs every driver</span></h3>
+      ${Object.keys(W).map((k) => `<div class="mrow" style="margin:10px 0"><div class="l"><span>${L[k]} <span class="dim">· ${Math.round(W[k] * 100)}%</span></span><span class="mono">p${Math.round(f.pc[k] * 100)}</span></div><div class="bar"><i style="width:${Math.max(3, f.pc[k] * 100)}%"></i></div></div>`).join("")}
+      <p class="note" style="margin:14px 0 0"><b style="color:var(--good)">Strongest:</b> ${comps.slice(0, 2).map(([k]) => L[k]).join(", ")}. <b style="color:var(--acc2)">Most room to grow:</b> ${comps.slice(-2).reverse().map(([k]) => L[k]).join(", ")}.</p></div>
+    <div class="card"><h3>Around you on the ladder</h3><table class="mini"><tbody>${near.map((x) => `<tr data-p="${esc(x.name)}" style="cursor:pointer" class="${x === f ? "me" : ""}"><td class="mono dim" style="width:52px">#${x.globalRank}</td><td><span class="name">${esc(x.name)}</span>${x === f ? '<span class="youtag">YOU</span>' : ""}${teamTag(x.team)}</td><td>${x.r3?.placed ? rankBadge(x.r3) : ""}</td><td class="num">${scChip(x.score)}</td></tr>`).join("")}</tbody></table></div>
+  </div></section>
+  <section><div class="sw">
+    <div class="card"><h3>Best partners <span class="sp">most games together</span></h3>${relTbl(rel(P, (a, b) => b.g - a.g || b.w - a.w), "Partner")}</div>
+    <div class="card"><h3>Toughest opponents <span class="sp">most losses against</span></h3>${relTbl(rel(O, (a, b) => b.l - a.l || b.g - a.g), "Opponent")}</div>
+  </div></section>
+  <section>${picker}</section>`;
+}
+
+function vEvents() {
+  const card = (e) => {
+    const fs = evNames(e).map((n) => byName[n]).filter(Boolean).sort((a, b) => b.score - a.score);
+    return `<div class="card evcard ${EV === e ? "on" : ""}" data-ev="${e.id}"><span class="st ${stCls(e)} ep">${stTxt(e)}</span>
+      <div class="mute" style="font-size:12px">${e.startsAt ? new Date(e.startsAt).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "Unscheduled"} · ${evKind(e)}</div>
+      <div class="en">${esc(titleCase(cleanName(e.name)))}${e.official ? ' <span class="chip acc" style="font-size:10px;padding:1px 7px">official</span>' : ""}</div>
+      <div class="es"><div><b>${fs.length}</b>drivers</div><div><b>${fmt(mean(fs.slice(0, 24).map((f) => f.score)), 1)}</b>top-24 avg</div><div><b>${fs.filter((f) => f.score >= 80).length}</b>elite</div></div>
+      <div class="mute" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${fs.slice(0, 3).map((f) => `${esc(f.name)} <span class="dim">${f.score}</span>`).join(" · ") || "No entrants yet"}</div></div>`;
+  };
+  const nC = EVENTS.filter((e) => !e.official).length;
+  const sec = (k, t) => { const l = visEvents().filter((e) => stCls(e) === k); return l.length ? `<section><div class="sec-h"><h2>${t}</h2><p>${l.length} event${l.length > 1 ? "s" : ""}</p></div><div class="evgrid">${l.map(card).join("")}</div></section>` : ""; };
+  return `<div class="tools" style="margin-top:14px"><span class="toggle ${SHOWC ? "on" : ""}" data-showc><i></i>Show community events (${nC})</span><span class="mute">Official FRS events only unless this is on. Community events still count toward every driver's score.</span></div>` + sec("live", "Live now") + sec("up", "Upcoming") + sec("done", "Finished") +
+    `<p class="note">Scouted events: every official one, plus community events that are open, live or finished in the last 3 weeks. To scout a different one, run <code class="mono">node fetch.mjs list</code> to find its id, then <code class="mono">node fetch.mjs &lt;id&gt;</code>.</p>`;
+}
+
+function kpis() {
+  const vets = field.filter((f) => f.eventsN > 0).length, champs = field.filter((f) => f.wins > 0).length, elite = field.filter((f) => f.score >= 80).length;
+  const top = mean(field.slice(0, 24).map((f) => f.score));
+  const ci = field.filter((f) => f.checkedIn).length;
+  return `<div class="grid k4">
+    <div class="card kpi"><h3>Drivers scouted</h3><div class="v">${field.length}</div><div class="s">${EV ? `${ci ? ci + " checked in · " : ""}${EV.maxTeams ? "max " + EV.maxTeams : EV.entrants.length + " entries"}` : "with event or ranked history"}</div></div>
+    <div class="card kpi"><h3>Field strength</h3><div class="v">${fmt(top, 1)}</div><div class="s">Avg scout score of the top 24 · median ${quant(field.map((f) => f.score), 0.5)}</div></div>
+    <div class="card kpi"><h3>Event veterans</h3><div class="v">${vets}</div><div class="s">${field.length - vets} without an official event · ${champs} past winners</div></div>
+    <div class="card kpi"><h3>Elite tier</h3><div class="v">${elite}</div><div class="s">Scout score 80+ · ${field.filter((f) => f.score >= 66).length} strong or better</div></div>
+  </div>`;
+}
+
+function driverTable(list, opts = {}) {
+  const cols = [
+    ["#", opts.global ? "globalRank" : "fieldRank", "num"], ["Driver", "name", ""], ["Scout", "score", "num"], ["Tier", "comp", ""], ["xPts", "xpts", "num"],
+    ["Own pts/m", "own", "num"], ["Match rtg", "opr", "num"], ["Ranked", "rating", ""], ["Trend", "trend", "num"],
+    ["Events", "eventsN", "num"], ["Best finish", "bestRankP", ""], ["Event W-L", "qualW", "num", "Official quals + playoffs + finals"], ["Win %", "winRate", "num"], ["Data", "conf", ""],
+  ];
+  if (opts.global) cols.splice(cols.findIndex((c) => c[1] === "eventsN") + 1, 0, ["Games", "games", "num"], ["Last seen", "seen", "num"]);
+  if (opts.division) cols.splice(2, 0, ["Div", "division", ""]);
+  if (opts.live) cols.splice(3, 0, ["Event rank", "liveRank", "num"]);
+  const key = (f, k) => k === "seen" ? -f.seen : k === "bestRankP" ? (f.bestRank ? f.bestRank.rank / f.bestRank.of : 9) : k === "qualW" ? f.recordQ[0] + f.recordP[0] : k === "liveRank" ? (f.live?.rank ?? 999) : f[k];
+  const sorted = [...list].sort((a, b) => { let x = key(a, S.sort), y = key(b, S.sort); if (x == null) x = -1e9 * S.dir; if (y == null) y = -1e9 * S.dir; return (x > y ? 1 : x < y ? -1 : 0) * S.dir; });
+  const shown = sorted.slice(0, opts.limit || 600);
+  return `<div class="tablebox"><table class="tbl"><thead><tr><th style="width:28px"></th>${cols.map(([l, k, c, t]) => `<th class="${c} ${S.sort === k ? "sorted" : ""}" data-sort="${k}" title="${t || ""}">${l}${S.sort === k ? (S.dir < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr></thead><tbody>
+  ${shown.map((f) => { const [tn, tc] = tierOf(f.score); return `<tr data-p="${esc(f.name)}" class="${f.name === ME ? "me" : ""}">
+    <td>${starBtn(f.name)}</td>
+    <td class="num"><span class="rk" style="width:auto;min-width:26px">${opts.global ? f.globalRank : f.fieldRank}</span></td>
+    <td><span class="name">${esc(f.name)}</span>${f.name === ME ? '<span class="youtag">YOU</span>' : ""}${teamTag(f.team)}${f.wins ? ` <span title="Past division winner">🏆${f.wins > 1 ? "×" + f.wins : ""}</span>` : ""}</td>
+    ${opts.division ? `<td>${f.division ? esc(titleCase(f.division)) : '<span class="dim">—</span>'}</td>` : ""}
+    <td class="num">${scChip(f.score)}</td>
+    ${opts.live ? `<td class="num mono">${f.live ? f.live.rank + '<span class="dim">/' + f.live.of + "</span>" : "—"}</td>` : ""}
+    <td><span class="tier ${tc}" style="background:none;box-shadow:none">${tn}</span></td>
+    <td class="num mono">${fmt(f.xpts)}</td>
+    <td class="num mono" title="${f.ownN} event games">${f.own != null ? fmt(f.own) : '<span class="dim">—</span>'}</td>
+    <td class="num mono">${f.opr != null ? fmt(f.opr) : '<span class="dim">—</span>'}</td>
+    <td>${f.r3?.placed ? rankBadge(f.r3) : f.r2?.placed ? rankBadge(f.r2, "2v2") : f.r1?.placed ? rankBadge(f.r1, "1v1") : '<span class="dim">unranked</span>'}</td>
+    <td class="num mono" style="font-size:12px">${trendTag(f.trend)}</td>
+    <td class="num mono" title="${f.eventsN} official · ${f.cEventsN} community">${f.eventsN || '<span class="dim">0</span>'}${f.cEventsN ? `<span class="dim"> +${f.cEventsN}</span>` : ""}</td>
+    ${opts.global ? `<td class="num mono">${fmt(f.games)}</td><td class="num mono dim" style="font-size:12px">${f.seen ? ago(f.seen) : "—"}</td>` : ""}
+    <td>${f.bestRank ? `<span class="mono">#${f.bestRank.rank}</span><span class="dim">/${f.bestRank.of}</span>` : '<span class="dim">—</span>'}</td>
+    <td class="num mono" title="Quals ${f.recordQ.join("-")} · playoffs ${f.recordP.join("-")}">${f.recordQ[0] + f.recordQ[1] + f.recordP[0] + f.recordP[1] ? f.recordQ[0] + f.recordP[0] + "-" + (f.recordQ[1] + f.recordP[1]) : '<span class="dim">—</span>'}</td>
+    <td class="num mono">${pct(f.winRate)}</td>
+    <td>${confBars(f.conf)}</td></tr>`; }).join("")}
+  </tbody></table></div>${sorted.length > shown.length ? (opts.more ? `<div style="text-align:center;margin-top:12px"><button class="btn" data-more>Show ${Math.min(200, sorted.length - shown.length)} more</button> <span class="mute">${shown.length} of ${fmt(sorted.length)}</span></div>` : `<p class="note">Showing the first ${shown.length} of ${sorted.length}. Search or sort to narrow it down.</p>`) : ""}`;
+}
+
+function vOverview() {
+  const top = field.slice(0, 10);
+  const medRat = quant(field.filter((x) => x.r3?.placed).map((x) => x.r3.rating), 0.5);
+  const sleepers = field.filter((f) => f.own != null && f.ownN >= 10 && (f.r3?.placed ? f.r3.rating < medRat : true)).sort((a, b) => b.m.own - a.m.own).slice(0, 6);
+  const risers = field.filter((f) => f.trend != null).sort((a, b) => b.trend - a.trend).slice(0, 6);
+  const g = groupTab();
+  return `${kpis()}
+  <section><div class="grid" style="grid-template-columns:1.25fr 1fr">
+    <div class="card"><h3>Top 10 ${EV ? "in the field" : "on frsim"} <span class="sp">by scout score</span></h3>
+      <table class="mini"><tbody>${top.map((f, i) => `<tr data-p="${esc(f.name)}" style="cursor:pointer"><td class="mono dim" style="width:22px">${i + 1}</td><td><span class="name">${esc(f.name)}</span>${teamTag(f.team)}</td><td>${f.r3?.placed ? rankBadge(f.r3) : ""}</td><td class="num mono">${f.own ? fmt(f.own) + '<span class="dim"> pts</span>' : ""}</td><td class="num">${scChip(f.score)}</td></tr>`).join("") || '<tr><td class="mute">No drivers entered yet</td></tr>'}</tbody></table>
+    </div>
+    <div class="card"><h3>Field map <span class="sp">own pts/match vs ranked rating</span></h3>${scatter()}</div>
+  </div></section>
+  <section><div class="grid" style="grid-template-columns:repeat(3,1fr)">
+    <div class="card"><h3>Sleepers <span class="sp">big scorers, modest rank</span></h3>${miniList(sleepers, (f) => fmt(f.own) + " pts")}</div>
+    <div class="card"><h3>Hot right now <span class="sp">3v3 rating, last 20 games</span></h3>${miniList(risers, (f) => trendTag(f.trend))}</div>
+    <div class="card"><h3>Tier breakdown</h3>${tierBars()}</div>
+  </div></section>
+  ${g === "Divisions" ? `<section>${divisionStrip()}</section>` : g === "Teams" ? `<section>${teamPower(8)}</section>` : ""}`;
+}
+function miniList(list, fn) { return `<table class="mini"><tbody>${list.map((f) => `<tr data-p="${esc(f.name)}" style="cursor:pointer"><td><span class="name">${esc(f.name)}</span>${teamTag(f.team)}</td><td class="num mono">${fn(f)}</td><td class="num">${scChip(f.score)}</td></tr>`).join("") || '<tr><td class="mute">Not enough data</td></tr>'}</tbody></table>`; }
+function tierBars() {
+  const tiers = [["Elite", "t-elite", 80, 100], ["Strong", "t-strong", 66, 80], ["Solid", "t-solid", 52, 66], ["Developing", "t-dev", 38, 52], ["Unproven", "t-low", 0, 38]];
+  const max = Math.max(1, ...tiers.map(([, , lo, hi]) => field.filter((f) => f.score >= lo && f.score < hi).length));
+  return tiers.map(([n, c, lo, hi]) => { const k = field.filter((f) => f.score >= lo && f.score < hi).length; return `<div style="display:flex;align-items:center;gap:10px;margin:9px 0"><span class="sc ${c}" style="min-width:92px">${n}</span><div class="bar" style="flex:1;height:10px"><i style="width:${(k / max) * 100}%;opacity:.85"></i></div><span class="mono" style="width:32px;text-align:right">${k}</span></div>`; }).join("") + `<p class="note" style="margin:12px 0 0">One scale for everyone: 50 is the median driver, 99 the best.</p>`;
+}
+function scatter() {
+  const pts = field.filter((f) => f.own != null && f.rating != null);
+  if (pts.length < 3) return `<div class="empty" style="padding:30px">Not enough drivers with both event scoring and a ranked rating.</div>`;
+  const Wd = 460, Ht = 250, P = 34;
+  const xs = pts.map((f) => f.rating), ys = pts.map((f) => f.own);
+  const x0 = Math.min(...xs) - 50, x1 = Math.max(...xs) + 50, y0 = Math.min(...ys) - 20, y1 = Math.max(...ys) + 20;
+  const X = (v) => P + ((v - x0) / (x1 - x0)) * (Wd - P - 8), Y = (v) => Ht - P + 8 - ((v - y0) / (y1 - y0)) * (Ht - P - 8);
+  const col = (s) => (s >= 80 ? "#ff9a3c" : s >= 66 ? "#3ddc97" : s >= 52 ? "#5aa9ff" : s >= 38 ? "#a78bfa" : "#6b7387");
+  const step = (lo, hi) => { const r = hi - lo, s = r > 1600 ? 500 : r > 600 ? 250 : r > 250 ? 100 : 50; const o = []; for (let v = Math.ceil(lo / s) * s; v < hi; v += s) o.push(v); return o; };
+  return `<svg class="chart" viewBox="0 0 ${Wd} ${Ht}" width="100%">
+    ${step(x0, x1).map((v) => `<line x1="${X(v)}" x2="${X(v)}" y1="8" y2="${Ht - P + 8}" stroke="#242a38"/><text x="${X(v)}" y="${Ht - 10}" text-anchor="middle">${v}</text>`).join("")}
+    ${step(y0, y1).map((v) => `<line x1="${P}" x2="${Wd - 8}" y1="${Y(v)}" y2="${Y(v)}" stroke="#242a38"/><text x="${P - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
+    ${pts.map((f) => `<circle cx="${X(f.rating).toFixed(1)}" cy="${Y(f.own).toFixed(1)}" r="${f.score >= 80 ? 5 : 3.6}" fill="${col(f.score)}" fill-opacity=".85" stroke="#0b0d12" data-p="${esc(f.name)}" data-tip="${esc(f.name)} · ${f.score} · ${Math.round(f.own)} pts · ${Math.round(f.rating)}" style="cursor:pointer"/>`).join("")}
+  </svg>`;
+}
+function divisionStrip() {
+  const info = groups();
+  if (!info.some((d) => d.members.length)) return `<div class="empty"><h4>Division draw not posted yet</h4>${info.map((d) => esc(titleCase(d.name))).join(", ")} get filled at random when check-in closes (${new Date(EV.startsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}).<br>Re-run <code>node fetch.mjs</code> after the draw and reload: every division gets its own scouting board, projected alliances and live rankings.</div>`;
+  const max = Math.max(...info.map((d) => d.depth));
+  return `<div class="card"><h3>Division strength <span class="sp">average scout score of each division's top 24</span></h3>${[...info].sort((a, b) => b.depth - a.depth).map((d) => `<div style="display:flex;align-items:center;gap:12px;margin:10px 0;cursor:pointer" data-div="${esc(d.name)}"><b style="width:110px">${esc(titleCase(d.name))}</b><div class="bar" style="flex:1;height:12px"><i style="width:${(d.depth / max) * 100}%"></i></div><span class="mono" style="width:44px;text-align:right">${fmt(d.depth, 1)}</span><span class="mute" style="width:170px">${d.elite} elite · fav ${d.fav ? esc(d.fav.name) : "—"}</span></div>`).join("")}</div>`;
+}
+
+// Bracket events: teams are fixed, so rank them by combined expected points.
+function teamRows() {
+  const placeOf = {}; (EV.placings || []).forEach((p) => p.teams.forEach((t) => (placeOf[t] = p.place)));
+  return EV.entrants.filter((t) => t.members.length).map((t) => {
+    const ms = t.members.map((n) => byName[n]).filter(Boolean);
+    return { t, ms, x: allyPts(t.members), avg: mean(ms.map((f) => f.score)), place: placeOf[t.id] };
+  }).sort((a, b) => b.x - a.x);
+}
+function teamPower(limit) {
+  const rows = teamRows().slice(0, limit || 999);
+  if (!rows.length) return `<div class="empty"><h4>No teams yet</h4>Teams show up here once drivers sign up.</div>`;
+  return `<div class="card"><h3>Team power rankings <span class="sp">expected points per match, from each driver's xPts</span></h3>
+  <table class="mini"><thead><tr><th class="num">#</th><th>Team</th><th>Drivers</th><th class="num">Avg scout</th><th class="num">xPts</th><th class="num">Seed</th><th class="num">Finish</th><th></th></tr></thead><tbody>
+  ${rows.map((r, i) => `<tr><td class="num mono dim">${i + 1}</td><td class="name">${esc(r.t.name)}</td><td>${r.ms.map((f) => `<span class="lnk" data-p="${esc(f.name)}">${esc(f.name)}</span> <span class="dim mono">${f.score}</span>`).join(" · ")}</td><td class="num">${scChip(Math.round(r.avg))}</td><td class="num mono">${fmt(r.x)}</td><td class="num mono">${r.t.seed ?? "—"}</td><td class="num">${r.place ? (r.place === 1 ? "<b style='color:var(--gold)'>Won</b>" : ordinal(r.place)) : '<span class="dim">—</span>'}</td><td><button class="btn sm" data-predteam="${esc(r.t.id)}">Predict</button></td></tr>`).join("")}
+  </tbody></table></div>`;
+}
+
+function vGroups() {
+  if (groupTab() === "Teams") return `<section>${teamPower()}</section><section><div class="sec-h"><h2>Every driver</h2><p>${field.length} drivers</p></div>${driverTable(field, { live: field.some((f) => f.live) })}</section>`;
+  const info = groups();
+  if (!info.some((d) => d.members.length)) return `<section>${divisionStrip()}</section><section><div class="divtabs">${info.map((d) => `<div class="divcard"><div class="dn">${esc(titleCase(d.name))}</div><div class="ds"><div><b>—</b>drivers</div><div><b>—</b>depth</div><div><b>—</b>elite</div></div></div>`).join("")}</div></section>`;
+  if (!divSel || !info.find((d) => d.name === divSel)) divSel = info[0].name;
+  const d = info.find((x) => x.name === divSel);
+  const live = d.members.some((f) => f.live);
+  const nA = EV.alliancesN || 8;
+  const pool = d.members.some((f) => f.checkedIn) ? d.members.filter((f) => f.checkedIn) : [...d.members];
+  const caps = pool.slice(0, nA).map((f) => ({ cap: f, picks: [] })), rest = pool.slice(nA);
+  for (let round = 0; round < 3; round++) { const order = round % 2 ? [...caps].reverse() : caps; for (const a of order) { const p = rest.shift(); if (p) a.picks.push(p); } }
+  const real = (d.src?.alliances || []).filter((a) => a.captain);
+  const placeOf = {}; (d.src?.placings || []).forEach((p) => p.teams.forEach((t) => (placeOf[t] = p.place)));
+  const teamFor = (cap) => (d.src?.teams || []).find((t) => t.members.includes(cap));
+  const alCard = (title, members, extra) => `<div class="al"><div class="h"><span>${title}</span><span class="mono" title="Expected points with the top 3">${fmt(allyPts(members.slice(0, 3).map((f) => f.name)))} xPts</span></div>${members.map((f, j) => `<div class="m" data-p="${esc(f.name)}"><span><span class="role">${j === 0 ? "C" : j === 3 ? "B" : "P" + j}</span><span class="name">${esc(f.name)}</span></span>${scChip(f.score)}</div>`).join("")}${extra || ""}</div>`;
+  return `${info.length > 1 ? `<section><div class="divtabs">${info.map((x) => `<div class="divcard ${x.name === divSel ? "on" : ""}" data-div="${esc(x.name)}"><div class="dn">${esc(titleCase(x.name))}</div><div class="ds"><div><b>${x.members.length}</b>drivers</div><div><b>${fmt(x.depth, 1)}</b>depth</div><div><b>${x.elite}</b>elite</div></div></div>`).join("")}</div></section>` : ""}
+  ${real.length ? `<section><div class="sec-h"><h2>${esc(titleCase(d.name))} · actual alliances</h2><p>As selected at the event${Object.keys(placeOf).length ? ", with playoff finish" : ""}.</p></div>
+  <div class="alliances">${real.map((a) => { const ms = [a.captain, ...a.picks].map((n) => byName[n]).filter(Boolean); const t = teamFor(a.captain); const pl = t && placeOf[t.id]; return alCard(`Alliance ${a.n}`, ms, pl ? `<div class="mute" style="font-size:12px;margin-top:6px">${pl === 1 ? "<b style='color:var(--gold)'>🏆 Won</b>" : pl === 2 ? "Finalist" : "Out, " + ordinal(pl)}</div>` : ""); }).join("")}</div></section>` : ""}
+  <section><div class="sec-h"><h2>${esc(titleCase(d.name))} · projected alliances</h2><p>Top ${nA} by scout score as captains, then a snake draft. Real picks depend on who accepts.</p></div>
+  <div class="alliances">${caps.map((a, i) => alCard(`Alliance ${i + 1}`, [a.cap, ...a.picks])).join("")}</div></section>
+  <section><div class="sec-h"><h2>${esc(titleCase(d.name))} · full scouting board</h2><p>${d.members.length} drivers${live ? " · event rankings included" : ""}. Click any driver for every match they've played.</p></div>
+  ${driverTable(d.members, { live })}</section>`;
+}
+
+function vDrivers() {
+  let list = field;
+  const q = S.q.trim().toLowerCase();
+  if (q) list = list.filter((f) => f.name.toLowerCase().includes(q) || String(f.team || "").includes(q) || String(f.region || "").toLowerCase().includes(q));
+  if (S.filter === "vets") list = list.filter((f) => f.eventsN > 0);
+  if (S.filter === "rookies") list = list.filter((f) => !f.eventsN);
+  if (S.filter === "elite") list = list.filter((f) => f.score >= 66);
+  if (S.filter === "stars") list = list.filter((f) => stars.has(f.name));
+  return `<section><div class="sec-h"><h2>${EV ? "All " + field.length + " drivers" : "Every known driver"}</h2><p>Sort any column · click a driver for their full match history</p></div>
+  <div class="tools"><div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Search driver, team number or region" value="${esc(S.q)}"></div>
+  <div class="seg">${[["all", "All"], ["elite", "Strong+"], ["vets", "Event vets"], ["rookies", "No event history"], ["stars", "★ Starred"]].map(([k, l]) => `<button data-f="${k}" class="${S.filter === k ? "on" : ""}">${l}</button>`).join("")}</div>
+  <span class="mute" style="margin-left:auto">${list.length} shown</span></div>
+  ${driverTable(list, { division: field.some((f) => f.division), live: field.some((f) => f.live) })}</section>`;
+}
+
+function vCompare() {
+  const fs = CMP.map((n) => byName[n]);
+  const rows = [
+    ["Scout score", (f) => f.score, (f) => scChip(f.score)],
+    ["Rank on frsim", (f) => -f.globalRank, (f) => "#" + f.globalRank],
+    ["Expected pts (xPts)", (f) => f.xpts, (f) => fmt(f.xpts)],
+    ["Own pts / event match", (f) => f.own ?? -1, (f) => (f.own != null ? fmt(f.own) + ` <span class="dim">(${f.ownN})</span>` : "—")],
+    ["Match rating", (f) => f.opr ?? -1, (f) => (f.opr != null ? fmt(f.opr) + ` <span class="dim">(${f.oprN})</span>` : "—")],
+    ["3v3 ranked", (f) => (f.r3?.placed ? f.r3.rating : -1), (f) => (f.r3?.placed ? rankBadge(f.r3) : "—")],
+    ["2v2 ranked", (f) => (f.r2?.placed ? f.r2.rating : -1), (f) => (f.r2?.placed ? rankBadge(f.r2) : "—")],
+    ["1v1 ranked", (f) => (f.r1?.placed ? f.r1.rating : -1), (f) => (f.r1?.placed ? rankBadge(f.r1) : "—")],
+    ["3v3 trend (20 g)", (f) => f.trend ?? -999, (f) => trendTag(f.trend)],
+    ["Official events", (f) => f.eventsN, (f) => f.eventsN],
+    ["Community events", (f) => f.cEventsN, (f) => f.cEventsN],
+    ["Experience", (f) => f.exp, (f) => `${fmt(f.games)} games · ${fmt(f.hours)} h`],
+    ["Every match W-L", (f) => f.recordAll[0] / Math.max(1, f.recordAll[0] + f.recordAll[1]), (f) => `${fmt(f.recordAll[0])}-${fmt(f.recordAll[1])}`],
+    ["Recent form", (f) => f.form ?? -1, (f) => (f.form != null ? "p" + Math.round(f.pc.form * 100) : "—")],
+    ["Best qual finish", (f) => (f.bestRank ? -f.bestRank.rank / f.bestRank.of : -9), (f) => (f.bestRank ? `#${f.bestRank.rank}<span class="dim">/${f.bestRank.of}</span>` : "—")],
+    ["Event titles", (f) => f.wins * 10 + f.fins, (f) => (f.wins || f.fins ? `${f.wins ? "🏆×" + f.wins : ""} ${f.fins ? "🥈×" + f.fins : ""}` : "—")],
+    ["Qual record", (f) => f.recordQ[0] / Math.max(1, f.recordQ[0] + f.recordQ[1]), (f) => (f.recordQ[0] + f.recordQ[1] ? f.recordQ.join("-") : "—")],
+    ["Playoff record", (f) => f.recordP[0] / Math.max(1, f.recordP[0] + f.recordP[1]), (f) => (f.recordP[0] + f.recordP[1] ? f.recordP.join("-") : "—")],
+    ["Win rate", (f) => f.winRate, (f) => pct(f.winRate)],
+    ["Data", (f) => f.conf, (f) => confBars(f.conf)],
+  ];
+  const h2h = [];
+  for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) {
+    const a = fs[i], b = fs[j];
+    const vs = a.H.quals.filter((m) => m.opps.includes(b.name)), wt = a.H.quals.filter((m) => m.partners.includes(b.name));
+    const pv = a.H.playoffs.filter((m) => m.oppM?.includes(b.name));
+    const rv = (a.p.recent || []).filter((m) => m.foes.includes(b.name)), rw = (a.p.recent || []).filter((m) => m.mates.includes(b.name));
+    const rec = (l) => `${l.filter((m) => m.res === "W").length}-${l.filter((m) => m.res === "L").length}`;
+    const rrec = (l) => `${l.filter((m) => m.s > m.a).length}-${l.filter((m) => m.s < m.a).length}`;
+    h2h.push(`<tr><td><b>${esc(a.name)}</b> <span class="dim">vs</span> <b>${esc(b.name)}</b></td><td class="num mono">${vs.length ? rec(vs) : "—"}</td><td class="num mono">${pv.length ? rec(pv) : "—"}</td><td class="num mono">${rv.length ? rrec(rv) : "—"}</td><td class="num mono">${wt.length ? rec(wt) : "—"}</td><td class="num mono">${rw.length ? rrec(rw) : "—"}</td><td class="num mono">${pct(winProb([a.name], [b.name]))}</td></tr>`);
+  }
+  return `<section><div class="sec-h"><h2>Compare drivers</h2><p>Up to 4 side by side. Green marks the best in each row.</p></div>
+  <div class="tools"><div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="cmpadd" list="dl-all" placeholder="Add a driver…" ${CMP.length >= 4 ? "disabled" : ""}></div>
+  ${CMP.length ? `<button class="btn" data-cmpclear>Clear</button>` : ""}<span class="mute">Tip: the Compare button in any driver's panel adds them here.</span></div>
+  ${fs.length ? `<div class="card" style="overflow:auto"><table class="cmptbl"><thead><tr><th></th>${fs.map((f) => `<th class="cmpcol"><div class="nm" data-p="${esc(f.name)}">${esc(f.name)}</div>${teamTag(f.team)} <button class="rm" data-cmprm="${esc(f.name)}">remove</button></th>`).join("")}</tr></thead><tbody>
+    ${rows.map(([l, v, r]) => { const vals = fs.map(v), best = Math.max(...vals); return `<tr><td>${l}</td>${fs.map((f, i) => `<td class="${fs.length > 1 && vals[i] === best && vals.filter((x) => x === best).length === 1 ? "best" : ""}">${r(f)}</td>`).join("")}</tr>`; }).join("")}
+  </tbody></table></div>
+  ${h2h.length ? `<section><div class="sec-h"><h2>Head to head</h2><p>Official event matches, plus each driver's latest 20 frsim games. Win chance is a 1v1 estimate from xPts.</p></div><div class="card"><table class="mini"><thead><tr><th>Pair</th><th class="num">Quals vs</th><th class="num">Playoffs vs</th><th class="num">Recent vs</th><th class="num">Quals together</th><th class="num">Recent together</th><th class="num">1st wins (est.)</th></tr></thead><tbody>${h2h.join("")}</tbody></table></div></section>` : ""}`
+  : `<div class="empty"><h4>Nobody to compare yet</h4>Type a driver's name above, or open any driver and hit Compare.</div>`}</section>`;
+}
+
+function vPredict() {
+  const side = (k, label) => {
+    const names = PRED[k].filter((n) => byName[n]);
+    return `<div class="side ${k}"><h3>${label} alliance</h3>
+      ${PRED[k].map((n, i) => { const f = byName[n]; return `<div class="slot"><input class="pickin" list="dl-all" data-slot="${k}:${i}" value="${esc(n)}" placeholder="Driver ${i + 1}">${f ? `<span class="x" title="xPts">${fmt(f.xpts)}</span>${scChip(f.score)}` : `<span class="x dim">—</span>`}</div>`; }).join("")}
+      <div class="mute" style="margin-top:10px;font-size:12.5px">${names.length ? `Expected <b class="mono" style="color:var(--text)">${fmt(allyPts(names))}</b> pts per match` : "Add drivers"}</div></div>`;
+  };
+  const r = PRED.red.filter((n) => byName[n]), b = PRED.blue.filter((n) => byName[n]);
+  let mid = `<div class="verdict mute">Fill both alliances to get a prediction.</div>`;
+  if (r.length && b.length) {
+    const p = winProb(r, b), m = allyPts(r) - allyPts(b);
+    mid = `<div class="verdict"><div class="mute" style="font-size:12px;text-transform:uppercase;letter-spacing:1px">Red wins</div><div class="big" style="color:${p >= 0.5 ? "var(--red)" : "var(--blue)"}">${pct(p)}</div>
+      <div class="probbar"><i style="width:${p * 100}%;background:var(--red)"></i><i style="width:${(1 - p) * 100}%;background:var(--blue)"></i></div>
+      <div class="mute" style="font-size:12.5px">Predicted ${fmt(allyPts(r))} – ${fmt(allyPts(b))}<br>margin ${signed(m)} · ±${fmt(XM.sigma)} typical swing</div></div>`;
+  }
+  const teams = EV ? EV.entrants.filter((t) => t.members.length) : [];
+  const teamSel = (k) => teams.length ? `<select class="pickin" data-teamfill="${k}" style="margin-bottom:10px"><option value="">Fill from a ${EV.style === "bracket" ? "team" : "entry"} in this event…</option>${teamRows().map((x) => `<option value="${esc(x.t.id)}">${esc(x.t.name)} · ${fmt(x.x)} xPts</option>`).join("")}</select>` : "";
+  return `<section><div class="sec-h"><h2>Match predictor</h2><p>Pick any drivers for red and blue. Works for 1v1, 2v2 and 3v3.</p></div>
+  <div class="pred"><div>${teamSel("red")}${side("red", "Red")}</div>${mid}<div>${teamSel("blue")}${side("blue", "Blue")}</div></div>
+  <div style="margin-top:14px;display:flex;gap:10px"><button class="btn" data-predswap>Swap sides</button><button class="btn" data-predclear>Clear</button></div>
+  <p class="note" style="margin-top:18px">Each driver's <b>xPts</b> is the points they add to an alliance per match: mostly their match rating, topped up from event scoring and ranked rating when they have few recent matches. Win chance uses the spread of real results around these predictions over ${fmt(XM.n)} official alliance-matches (typical swing ±${fmt(XM.sigma)} points). On those same past quals it picks the winner ${pct(XM.acc)} of the time; treat close calls as coin flips. Blocks aren't in it.</p></section>`;
+}
+
+function vPicks() {
+  const list = ALL.filter((f) => stars.has(f.name));
+  return `<section><div class="sec-h"><h2>Your pick list</h2><p>Star drivers anywhere on the site (★). Saved in this browser, across every event.</p></div>
+  ${list.length ? driverTable(list, { division: list.some((f) => f.division) }) : `<div class="empty"><h4>No drivers starred yet</h4>Hit ★ next to any driver to build your alliance-selection list.</div>`}</section>`;
+}
+
+function rwChart() {
+  const Wd = 520, Ht = 150, P = 34, X = (d) => P + (d / 60) * (Wd - P - 10), Y = (w) => Ht - 24 - w * (Ht - 40);
+  const pts = Array.from({ length: 61 }, (_, d) => `${d ? "L" : "M"}${X(d).toFixed(1)},${Y(rw(NOW - d * DAY)).toFixed(1)}`).join("");
+  return `<svg class="chart" viewBox="0 0 ${Wd} ${Ht}" width="100%" style="max-width:520px;margin:4px 0 12px">
+    ${[0, 0.5, 1].map((w) => `<line x1="${P}" x2="${Wd - 10}" y1="${Y(w)}" y2="${Y(w)}" stroke="#242a38"/><text x="${P - 6}" y="${Y(w) + 4}" text-anchor="end">${w}</text>`).join("")}
+    ${[0, 15, 30, 45, 60].map((d) => `<text x="${X(d)}" y="${Ht - 6}" text-anchor="middle">${d}d</text>`).join("")}
+    <path d="${pts}" fill="none" stroke="#ff9a3c" stroke-width="2.5"/><circle cx="${X(30)}" cy="${Y(0.1)}" r="4" fill="#ff9a3c"/><text x="${X(30) + 8}" y="${Y(0.1) - 8}" style="fill:#ffb86b">1/10 from 30 days on</text></svg>`;
+}
+function vMethod() {
+  const L = { own: ["Own scoring", "frsim's per-driver points in each official event, with recent events counting most. One bad early event fades out after a month."], rating: ["Ranked rating", "A blend of their ladders: 3v3 counts most, 2v2 a bit less, and 1v1 much less (its rating is also scaled down), since 1v1 skill doesn't carry over fully to team play."], opr: ["Match rating", "How many points they add to their alliance, solved match by match over every game we can see: official quals and playoffs, community events and their latest frsim matches. Each match counts by its own date, and 1v1 games count less than team games. No lifetime averages."], results: ["Tournament results", "Qual-ranking percentile and playoff depth in every official event, community tournament placings at a third of the weight, plus division wins and finals. Recent tournaments count most."], win: ["Win rate", "Game by game over official events (1.5×), community events and their latest frsim matches, each weighted by its date; 1v1s count less."], exp: ["Experience", "Lifetime REBUILT matches, hours played and events entered (official ones count double)."], form: ["Recent form", "Results of their latest 20 frsim matches, newest counted most, plus their 3v3 rating trend."] };
+  return `<section><div class="method">
+    <div class="card"><h3>How the scout score works</h3>${Object.entries(W).map(([k, w]) => `<div class="wt"><div class="p">${Math.round(w * 100)}%</div><div><b>${L[k][0]}</b><span>${L[k][1]}</span></div></div>`).join("")}
+      <div class="wt"><div class="p" style="color:var(--dim)">0%</div><div><b>Blocks</b><span>Ignored on purpose. Blocking shots doesn't move the scout score at all.</span></div></div>
+    </div>
+    <div class="card"><h3>Notes</h3><div class="note">
+      <p>Every driver is scored on <b>one scale</b> against all ${fmt(ALL.length)} REBUILT drivers we found (everyone in any event, plus everyone they've played with or against recently), so a score means the same thing in every event. <b>50 is the median driver and 99 is the very best</b>, with straight-line steps in between. Tiers: Elite 80+, Strong 66+, Solid 52+, Developing 38+, Unproven below.</p>
+      <p><b>Recent results count most.</b> A match or event from today counts fully, and its weight drops in a straight line to 1/10 at 30 days old. Anything older than a month counts 1/10 as much as something from today. This applies to every match, every tournament and event scoring. Lifetime averages aren't used in the score.</p>${rwChart()}
+      <p>Drivers with no official event history get a below-median prior for scoring and OPR, so the score stays conservative until they prove it. The <b>Data</b> bars show how much evidence is behind each number.</p>
+      <p><b>xPts</b> (expected points added to an alliance) powers team rankings, alliance totals and the match predictor.</p>
+      <p><b>Sources:</b> ${OFFICIAL_H.filter((h) => !h.finals).length} official REBUILT divisions (${[...new Set(OFFICIAL_H.map((h) => shortEv(h)))].map(titleCase).join(", ")}) with every qual, playoff and finals game, ${D.history.filter((h) => h.community).length} finished community events, and each driver's public frsim.com profile (lifetime match totals, ranked ladders, awards, latest 20 matches).</p>
+      <p>Data pulled ${new Date(D.fetchedAt).toLocaleString()}. To refresh, run <code class="mono">node fetch.mjs</code> in this folder and reload. Add any other event with <code class="mono">node fetch.mjs &lt;event id&gt;</code> (find ids with <code class="mono">node fetch.mjs list</code>).</p>
+    </div></div>
+  </div></section>`;
+}
+
+/* ───────────────── 7. Driver drawer ───────────────── */
+function openDriver(n) {
+  const f = byName[n]; if (!f) return;
+  const p = f.p, H = f.H;
+  const [tn, tc] = tierOf(f.score);
+  const C = 2 * Math.PI * 42, col = { "t-elite": "#ff9a3c", "t-strong": "#3ddc97", "t-solid": "#5aa9ff", "t-dev": "#a78bfa", "t-low": "#6b7387" }[tc];
+  const metric = (k, label, val) => `<div class="mrow"><div class="l"><span>${label}</span><span class="mono">${val} <span class="dim">· p${Math.round(f.pc[k] * 100)}</span></span></div><div class="bar"><i style="width:${Math.max(3, f.pc[k] * 100)}%"></i></div></div>`;
+  const form = H.quals.slice().sort((a, b) => a.q.at - b.q.at).slice(-40);
+  const inField = EV && field.includes(f);
+  const dr = $("#drawer");
+  dr.innerHTML = `<div class="dh"><button class="x" id="dx">×</button>
+    <div class="dtop"><div class="ring"><svg width="96" height="96"><circle cx="48" cy="48" r="42" stroke="#242a38" stroke-width="8" fill="none"/><circle cx="48" cy="48" r="42" stroke="${col}" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="${(C * f.score) / 100} ${C}"/></svg><div class="n"><div>${f.score}<small>scout</small></div></div></div>
+    <div><h2>${esc(f.name)} ${teamTag(f.team)} ${starBtn(f.name)}</h2>
+      <div class="meta"><span class="sc ${tc}" style="height:22px;font-size:11px">${tn.toUpperCase()}</span>${inField ? `<span class="chip">#${f.fieldRank} of ${field.length} in this event</span>` : ""}<span class="chip">#${f.globalRank} of ${ALL.length} on frsim</span>${f.division ? `<span class="chip acc">${esc(titleCase(f.division))} division</span>` : ""}${f.entTeam && EV?.style === "bracket" ? `<span class="chip acc">${esc(f.entTeam.name)}</span>` : ""}${p.region ? `<span class="chip">${esc(p.region)}</span>` : ""}${p.title ? `<span class="chip gold">${esc(p.title)}</span>` : ""}<span class="chip">Data ${confBars(f.conf)}</span></div>
+      <div class="meta">${rankBadge(f.r3, "3v3")}${rankBadge(f.r2, "2v2")}${rankBadge(f.r1, "1v1")}</div>
+      <div class="meta">${f.name !== ME ? `<button class="btn sm" data-mesetname="${esc(f.name)}">This is me</button>` : '<span class="youtag" style="margin:0">YOU</span>'}<button class="btn sm" data-cmpadd="${esc(f.name)}">${CMP.includes(f.name) ? "✓ In compare" : "+ Compare"}</button><button class="btn sm" data-predadd="red:${esc(f.name)}">+ Red in predictor</button><button class="btn sm" data-predadd="blue:${esc(f.name)}">+ Blue in predictor</button></div></div></div></div>
+  <div class="db">
+    ${f.live && inField ? `<div class="card" style="border-color:var(--acc)"><h3>At ${esc(titleCase(cleanName(EV.name)))}${f.live.where ? " · " + esc(titleCase(f.live.where)) : ""}</h3><span class="mono" style="font-size:20px">Rank ${f.live.rank}/${f.live.of}</span> <span class="mute">· ${f.live.w}-${f.live.l}-${f.live.t} · ${fmt(f.live.avgRp, 2)} RP/m · ${fmt(f.live.avgOwn)} own pts</span></div>` : ""}
+    <div class="metrics">
+      ${metric("own", "Own scoring (pts/match)", f.own != null ? fmt(f.own) + ` <span class="dim">(${f.ownN} g)</span>` : "no events")}
+      ${metric("rating", "Ranked rating", f.rating != null ? Math.round(f.rating) + ` <span class="dim">(${f.ratingSrc})</span>` : "unranked")}
+      ${metric("opr", "Match rating (pts added per match)", f.opr != null ? fmt(f.opr) + ` <span class="dim">(${f.oprN} m)</span>` : "no matches")}
+      ${metric("xpts", "Expected pts added (xPts)", fmt(f.xpts))}
+      ${metric("results", "Event results", f.eventsN ? f.eventsN + " divisions" : "none")}
+      ${metric("win", "Win rate (every match)", pct(f.winRate))}
+      ${metric("exp", "Experience", fmt(f.games) + " games · " + fmt(f.hours) + " h")}
+      ${metric("form", "Recent form", f.form != null ? (f.p.recent || []).filter((m) => m.s > m.a).length + "-" + (f.p.recent || []).filter((m) => m.s < m.a).length + " last " + (f.p.recent || []).length : "no recent games")}
+      <div class="mrow"><div class="l"><span>Blocks</span><span class="dim">not counted</span></div><div class="bar"><i style="width:0"></i></div></div>
+    </div>
+    ${p.awards?.length ? `<div class="sub">Awards</div><div class="meta" style="display:flex;gap:8px;flex-wrap:wrap">${p.awards.map((a) => `<span class="chip ${a.kind === "winner" ? "gold" : ""}">${a.kind === "winner" ? "🏆 Winner" : "🥈 Finalist"} · ${esc(cleanName(a.name))}</span>`).join("")}</div>` : ""}
+    ${f.r3?.elo?.length > 4 ? `<div class="sub">3v3 rating, last ${f.r3.elo.length} games <span class="c">peak ${f.r3.peakRating} · ${f.r3.wins}-${f.r3.losses} lifetime${f.r3.place ? " · ladder #" + f.r3.place : ""}</span></div>${spark(f.r3.elo)}` : ""}
+    <div class="sub">Official events <span class="c">${H.events.length} divisions · quals ${f.recordQ[0]}-${f.recordQ[1]} · playoffs ${f.recordP[0]}-${f.recordP[1]}</span></div>
+    ${H.events.length ? `<table class="mini"><thead><tr><th>Event</th><th>Division</th><th class="num">Rank</th><th class="num">W-L-T</th><th class="num">RP/m</th><th class="num">Own</th><th class="num">Alliance avg</th><th>Playoffs</th></tr></thead><tbody>${H.events.map((e) => `<tr><td>${esc(titleCase(shortEv(e.h)))} <span class="dim">${dateStr(e.h.date)}</span></td><td>${esc(titleCase(e.h.division || ""))}</td><td class="num mono">${e.rank}<span class="dim">/${e.of}</span></td><td class="num mono">${e.w}-${e.l}-${e.t}</td><td class="num mono">${fmt(e.avgRp, 1)}</td><td class="num mono">${e.avgOwn != null ? fmt(e.avgOwn) : "—"}</td><td class="num mono">${fmt(e.avgScore)}</td><td>${e.alliance ? `A${e.alliance} ${e.role}${e.place ? ` · ${e.place === 1 ? "<b style='color:var(--gold)'>Won</b>" : e.place === 2 ? "Finalist" : "Out, " + ordinal(e.place)}` : ""}` : '<span class="dim">not picked</span>'}</td></tr>`).join("")}</tbody></table>` : `<div class="empty" style="padding:18px">No official REBUILT event history. Score leans on ranked ladder results.</div>`}
+    ${form.length ? `<div class="sub">Form, last ${form.length} official quals</div><div class="formstrip">${form.map((m) => `<i class="${m.res}" title="${m.res} ${m.my}-${m.their}"></i>`).join("")}</div>` : ""}
+    ${H.quals.length ? `<div class="sub">Every official qual match <span class="c">${H.quals.length} matches · avg alliance ${fmt(mean(H.quals.map((m) => m.my)))} · avg margin ${signed(mean(H.quals.map((m) => m.my - m.their)))}</span></div>
+    <div style="max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:10px"><table class="mini"><thead><tr><th>Event</th><th>Match</th><th></th><th>Partners</th><th>Opponents</th><th class="num">Score</th><th class="num">RP</th><th>Bonus</th></tr></thead><tbody>
+    ${H.quals.map((m) => `<tr><td class="mute">${esc(evTag(m.h))}</td><td class="mono"><span class="${m.side === "red" ? "al-r" : "al-b"}">●</span> Q${m.q.n}</td><td><span class="wl ${m.res}">${m.res}</span></td><td>${m.partners.map(nameLink).join(", ")}</td><td>${m.opps.map(nameLink).join(", ")}</td><td class="num mono">${m.my}<span class="dim">–${m.their}</span></td><td class="num mono">${m.rp ?? "—"}</td><td class="dim" style="font-size:11px">${m.bonus.join(" · ")}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    ${H.playoffs.length ? `<div class="sub">Every playoff and finals game <span class="c">${f.recordP[0]}-${f.recordP[1]}</span></div><table class="mini"><thead><tr><th>Event</th><th>Round</th><th></th><th>For</th><th>Against</th><th class="num">Score</th></tr></thead><tbody>${H.playoffs.map((m) => `<tr><td class="mute">${esc(evTag(m.h))}</td><td>${esc(m.s.label || m.s.id)}${m.s.games.length > 1 ? " G" + (m.gi + 1) : ""}</td><td><span class="wl ${m.res}">${m.res}</span></td><td>${esc(m.team)}</td><td class="mute">${esc(m.opp)}</td><td class="num mono">${m.my}<span class="dim">–${m.their}</span></td></tr>`).join("")}</tbody></table>` : ""}
+    ${p.recent?.length ? `<div class="sub">Latest ${p.recent.length} REBUILT matches on frsim <span class="c">${p.recent.filter((m) => m.s > m.a).length}-${p.recent.filter((m) => m.s < m.a).length}</span></div><table class="mini"><thead><tr><th>When</th><th>Type</th><th></th><th>Robot</th><th>With</th><th>Against</th><th class="num">Score</th></tr></thead><tbody>${p.recent.map((m) => { const r = m.s > m.a ? "W" : m.s < m.a ? "L" : "T"; return `<tr><td class="mute">${new Date(m.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</td><td>${m.ranked ? "Ranked" : m.event ? "Event" : "Casual"} ${m.mates.length + 1}v${m.foes.length}</td><td><span class="wl ${r}">${r}</span></td><td class="mono">${m.team}</td><td>${m.mates.map(nameLink).join(", ") || '<span class="dim">solo</span>'}</td><td>${m.foes.map(nameLink).join(", ")}</td><td class="num mono">${m.s}<span class="dim">–${m.a}</span></td></tr>`; }).join("")}</tbody></table>` : ""}
+    <div class="sub">Every REBUILT match <span class="c">${fmt(f.games)} games · ${fmt(f.hours)} hours played</span></div>
+    <table class="mini"><thead><tr><th>Type</th><th class="num">Games</th><th class="num">W-L</th><th class="num">Win %</th><th>In the score</th></tr></thead><tbody>
+    ${[["Official event quals", f.recordQ, "1.5×, recent weighted up"], ["Official playoffs", f.recordP, "1.5×, recent weighted up"], ["Community events", f.recordC, "1×"], ["Ranked ladder", [f.p.st?.ranked?.[1] ?? f.recordR[0], f.p.st?.ranked?.[2] ?? f.recordR[1]], "35%"], ["Casual multiplayer", [f.p.st?.multi?.[1] || 0, f.p.st?.multi?.[2] || 0], "15%"], ["Solo", [f.p.st?.solo?.[1] || 0, f.p.st?.solo?.[2] || 0], "experience only"]].map(([l, r, w]) => `<tr><td>${l}</td><td class="num mono">${fmt(r[0] + r[1])}</td><td class="num mono">${fmt(r[0])}-${fmt(r[1])}</td><td class="num mono">${r[0] + r[1] ? pct(r[0] / (r[0] + r[1])) : "—"}</td><td class="dim">${w}</td></tr>`).join("")}
+    </tbody></table>
+    ${H.cEvents.length ? (SHOWC ? `<div class="sub">Community events <span class="c">${H.cEvents.length} events · games ${f.recordC[0]}-${f.recordC[1]}</span></div><table class="mini"><thead><tr><th>Event</th><th>Team</th><th class="num">Finish</th><th class="num">Games</th></tr></thead><tbody>${H.cEvents.map((e) => { const g = H.cGames.filter((x) => x.h === e.h); return `<tr><td>${esc(cleanName(e.h.parent))} <span class="dim">${e.h.date ? dateStr(e.h.date) : ""}</span></td><td class="mute">${esc(e.team)}</td><td class="num mono">${e.place ? (e.place === 1 ? "<b style='color:var(--gold)'>Won</b>" : ordinal(e.place)) : "—"}<span class="dim">/${e.of}</span></td><td class="num mono">${g.filter((x) => x.res === "W").length}-${g.filter((x) => x.res === "L").length}</td></tr>`; }).join("")}</tbody></table>`
+      : `<p class="note" style="margin-top:12px">Also played ${H.cEvents.length} community event${H.cEvents.length > 1 ? "s" : ""} (games ${f.recordC[0]}-${f.recordC[1]}), counted in the score. Turn on "Show community events" in the Events tab to list them.</p>`) : ""}
+    <p class="note" style="margin-top:26px">${f.hasProfile ? `${p.st?.fav ? `Favourite robot ${p.st.fav[0]} ${esc(p.st.fav[1])} · ` : ""}${p.st?.high ? `solo high score ${fmt(p.st.high)} · ` : ""}${p.created ? "joined " + new Date(p.created).toLocaleDateString(undefined, { month: "short", year: "numeric" }) + " · " : ""}last seen ${f.seen ? ago(f.seen) + (ago(f.seen) === "today" ? "" : " ago") : "—"}.` : "No public frsim profile found for this name."}</p>
+  </div>`;
+  dr.classList.add("on"); $("#scrim").classList.add("on"); dr.scrollTop = 0;
+  $("#dx").onclick = closeDriver;
+}
+const closeDriver = () => { $("#drawer").classList.remove("on"); $("#scrim").classList.remove("on"); };
+function spark(elo) {
+  const Wd = 780, Ht = 110, ys = elo.map((e) => e[1]), lo = Math.min(...ys) - 10, hi = Math.max(...ys) + 10;
+  const X = (i) => 4 + (i / (elo.length - 1)) * (Wd - 8), Y = (v) => Ht - 6 - ((v - lo) / (hi - lo)) * (Ht - 14);
+  const d = elo.map((e, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(e[1]).toFixed(1)}`).join("");
+  return `<svg viewBox="0 0 ${Wd} ${Ht}" width="100%" class="chart"><defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff9a3c" stop-opacity=".35"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></linearGradient></defs>
+  <path d="${d}L${X(elo.length - 1)},${Ht}L${X(0)},${Ht}Z" fill="url(#g)"/><path d="${d}" fill="none" stroke="#ff9a3c" stroke-width="2"/>
+  <text x="${Wd - 6}" y="${Y(ys[ys.length - 1]) - 8}" text-anchor="end" style="fill:#ffb86b;font-weight:700">${ys[ys.length - 1]}</text><text x="6" y="14">${hi - 10}</text><text x="6" y="${Ht - 8}">${lo + 10}</text></svg>`;
+}
+
+/* ───────────────── 8. Wiring ───────────────── */
+function go(v) { view = v; window.scrollTo(0, 0); render(); }
+function after() {
+  const qi = $("#q"); if (qi) qi.oninput = () => { S.q = qi.value; const pos = qi.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(pos, pos); };
+  const rq = $("#rq"); if (rq) rq.oninput = () => { RK.q = rq.value; RK.limit = 200; const pos = rq.selectionStart; render(); const n = $("#rq"); n.focus(); n.setSelectionRange(pos, pos); };
+  const rr = $("#rkregion"); if (rr) rr.onchange = () => { RK.region = rr.value; RK.limit = 200; render(); };
+  const ra = $("#rkactive"); if (ra) ra.onchange = () => { RK.active = ra.value; RK.limit = 200; render(); };
+  const mi = $("#mein"); if (mi) mi.onkeydown = (e) => { if (e.key === "Enter") setMe(mi.value.trim()); };
+  const ep = $("#evpick"); if (ep) ep.onchange = () => { setEvent(ep.value); divSel = null; if (view === "events") view = "overview"; render(); };
+  const ca = $("#cmpadd"); if (ca) ca.onchange = () => { const n = ca.value.trim(); if (byName[n] && !CMP.includes(n) && CMP.length < 4) { CMP.push(n); save(); render(); $("#cmpadd")?.focus(); } };
+  document.querySelectorAll("[data-slot]").forEach((inp) => (inp.onchange = () => { const [k, i] = inp.dataset.slot.split(":"); PRED[k][+i] = inp.value.trim(); save(); render(); }));
+  document.querySelectorAll("[data-teamfill]").forEach((sel) => (sel.onchange = () => { const t = EV.entrants.find((x) => x.id === sel.value); if (t) { PRED[sel.dataset.teamfill] = [...t.members.slice(0, 3), "", "", ""].slice(0, 3); save(); render(); } }));
+}
+function setMe(n) { ME = n; n ? localStorage.setItem("scout-me", n) : localStorage.removeItem("scout-me"); closeDriver(); render(); }
+function predAdd(k, n) { const arr = PRED[k]; if (arr.includes(n)) return; const i = arr.findIndex((x) => !byName[x]); arr[i >= 0 ? i : 2] = n; save(); }
+document.addEventListener("click", (e) => {
+  const t = (s) => e.target.closest(s);
+  let el;
+  if ((el = t("[data-star]"))) { const n = el.dataset.star; stars.has(n) ? stars.delete(n) : stars.add(n); localStorage.setItem("corgi-stars", JSON.stringify([...stars])); document.querySelectorAll(`[data-star="${CSS.escape(n)}"]`).forEach((b) => b.classList.toggle("on", stars.has(n))); if (view === "picks" && !$("#drawer").classList.contains("on")) render(); e.stopPropagation(); return; }
+  if ((el = t("#nav button"))) return go(el.dataset.v);
+  if (t("#mebtn")) return go("me");
+  if ((el = t("[data-v2]"))) return go(el.dataset.v2);
+  if (t("[data-showc]")) { SHOWC = !SHOWC; localStorage.setItem("scout-community", SHOWC ? "1" : "0"); return render(); }
+  if (t("[data-rkranked]")) { RK.ranked = !RK.ranked; RK.limit = 200; return render(); }
+  if (t("[data-more]")) { RK.limit += 200; return render(); }
+  if (t("[data-meset]")) return setMe(($("#mein")?.value || "").trim());
+  if (t("[data-meclear]")) return setMe("");
+  if ((el = t("[data-mesetname]"))) { setMe(el.dataset.mesetname); return go("me"); }
+  if (t("[data-findme]")) { const m = meF(); RK.q = ""; RK.region = "all"; RK.active = "all"; RK.ranked = false; S.sort = "score"; S.dir = -1; RK.limit = Math.max(RK.limit, Math.ceil(m.globalRank / 200) * 200); render(); document.querySelector("tr.me")?.scrollIntoView({ block: "center" }); return; }
+  if ((el = t("[data-ev]"))) { setEvent(el.dataset.ev); divSel = null; return go("overview"); }
+  if ((el = t("th[data-sort]"))) { const k = el.dataset.sort; if (S.sort === k) S.dir *= -1; else { S.sort = k; S.dir = ["name", "fieldRank", "globalRank", "seen", "bestRankP", "liveRank", "division"].includes(k) ? 1 : -1; } return render(); }
+  if ((el = t("[data-f]"))) { S.filter = el.dataset.f; return render(); }
+  if ((el = t("[data-div]"))) { divSel = el.dataset.div; return view === "groups" ? render() : go("groups"); }
+  if ((el = t("[data-cmprm]"))) { CMP.splice(CMP.indexOf(el.dataset.cmprm), 1); save(); return render(); }
+  if (t("[data-cmpclear]")) { CMP.length = 0; save(); return render(); }
+  if ((el = t("[data-cmpadd]"))) { const n = el.dataset.cmpadd; if (!CMP.includes(n)) { if (CMP.length >= 4) CMP.shift(); CMP.push(n); save(); } closeDriver(); return go("compare"); }
+  if ((el = t("[data-predadd]"))) { const [k, ...rest] = el.dataset.predadd.split(":"); predAdd(k, rest.join(":")); closeDriver(); return go("predict"); }
+  if ((el = t("[data-predteam]"))) { const tm = EV.entrants.find((x) => x.id === el.dataset.predteam); const k = PRED.red.some((n) => byName[n]) && !PRED.blue.some((n) => byName[n]) ? "blue" : "red"; PRED[k] = [...tm.members.slice(0, 3), "", "", ""].slice(0, 3); save(); return go("predict"); }
+  if (t("[data-predswap]")) { [PRED.red, PRED.blue] = [PRED.blue, PRED.red]; save(); return render(); }
+  if (t("[data-predclear]")) { PRED.red = ["", "", ""]; PRED.blue = ["", "", ""]; save(); return render(); }
+  if ((el = t("[data-p]"))) return openDriver(el.dataset.p);
+});
+$("#scrim").onclick = closeDriver;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDriver(); });
+document.addEventListener("mouseover", (e) => { const t = e.target.closest("[data-tip]"); if (t) { tip.textContent = t.dataset.tip; tip.style.display = "block"; } else tip.style.display = "none"; });
+$("#fresh").innerHTML = `<span class="dot ${EVENTS.some((e) => stCls(e) === "live") ? "" : "wait"}"></span>Data ${new Date(D.fetchedAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
+$("#foot").innerHTML = `Unofficial scouting tool built on frsim.com's public event and profile data. Not affiliated with FRS Simulator or WCP. Blocks are deliberately excluded from all ratings.`;
+
+const saved = new URLSearchParams(location.hash.slice(1)).get("e") || localStorage.getItem("scout-event");
+setEvent(saved && saved !== "all" && EVENTS.some((e) => e.id === saved) ? saved : saved === "all" ? "all" : (EVENTS.find((e) => /corgi/i.test(e.name)) || EVENTS.find((e) => stCls(e) !== "done") || EVENTS[0])?.id || "all");
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,221 @@
+// FRS Scout data pull. Reads frsim.com's public API and writes data.js next to this file.
+//
+//   node fetch.mjs                    refresh everything
+//   node fetch.mjs <id> [<id>...]     also scout these event ids (saved to events.txt so they stay tracked)
+//   node fetch.mjs --me "Name"        make sure this driver is included (saved to drivers.txt)
+//   node fetch.mjs list               print every event on frsim with its id
+//   node fetch.mjs --fresh            ignore the cache and re-download every profile
+//   node fetch.mjs --max=8000         how many driver profiles to crawl at most (default 6000)
+//
+// Every driver is found by starting from everyone in an event and following the teammates and
+// opponents in each profile's latest matches, until no new names turn up.
+// Profiles are cached in cache/: drivers in current events refresh after 6 hours, everyone else
+// after 3 days, so re-runs are quick.
+import { writeFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const API = "https://reefscape-ws.frsim.com";
+const HERE = dirname(fileURLToPath(import.meta.url));
+const CACHE = join(HERE, "cache");
+const EXTRA_FILE = join(HERE, "events.txt");
+const DRIVERS_FILE = join(HERE, "drivers.txt");
+const args = process.argv.slice(2);
+const FRESH = args.includes("--fresh");
+const MAX = +(args.find((a) => a.startsWith("--max="))?.slice(6) || 6000);
+const now = Date.now(), DAY = 864e5, HOUR = 36e5;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+mkdirSync(CACHE, { recursive: true });
+const readJSON = (f, d) => { try { return JSON.parse(readFileSync(join(CACHE, f), "utf8")); } catch { return d; } };
+const writeJSON = (f, v) => writeFileSync(join(CACHE, f), JSON.stringify(v));
+const readList = (f) => (existsSync(f) ? readFileSync(f, "utf8").split(/\r?\n/).map((s) => s.trim()).filter(Boolean) : []);
+
+// Returns the JSON, null if frsim says it doesn't exist, or undefined if it couldn't be fetched.
+// Backs off when frsim rate-limits us (HTTP 429).
+async function get(path, tries = 8) {
+  for (let i = 0; i < tries; i++) {
+    let wait = 800 * (i + 1);
+    try {
+      const res = await fetch(API + path, { headers: { "User-Agent": "Mozilla/5.0 (frs-scout)" } });
+      if (res.ok) return await res.json();
+      if (res.status === 404 || res.status === 400) return null;
+      if (res.status === 429) { wait = Math.max(+(res.headers.get("retry-after") || 0) * 1000, 4000 * (i + 1)); rateLimited++; }
+    } catch {}
+    await sleep(wait);
+  }
+  return undefined;
+}
+let rateLimited = 0;
+
+const catalog = (await get("/events"))?.events;
+if (!catalog) { console.error("Could not reach frsim.com"); process.exit(1); }
+
+if (args[0] === "list") {
+  for (const e of catalog.sort((a, b) => b.startsAt - a.startsAt))
+    console.log(`${e.id.padEnd(9)} ${e.game.padEnd(10)} ${(e.style + (e.official ? "*" : "")).padEnd(8)} ${e.status.padEnd(9)} ${String(e.teams).padStart(4)} teams  ${e.startsAt ? new Date(e.startsAt).toLocaleString() : "unscheduled"}  ${e.name}`);
+  process.exit(0);
+}
+
+// ── Which events to scout, which drivers to always include ──
+const extra = new Set(readList(EXTRA_FILE));
+const meIdx = args.indexOf("--me");
+const pinned = new Set(readList(DRIVERS_FILE));
+if (meIdx >= 0 && args[meIdx + 1]) pinned.add(args[meIdx + 1]);
+args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--me").forEach((a) => extra.add(a));
+writeFileSync(EXTRA_FILE, [...extra].join("\n") + "\n");
+writeFileSync(DRIVERS_FILE, [...pinned].join("\n") + "\n");
+const reb = catalog.filter((e) => e.game === "rebuilt");
+const activeSt = ["open", "live", "running", "playoffs", "quals", "selection"];
+const tracked = catalog.filter((e) => extra.has(e.id) || (e.game === "rebuilt" && (
+  (e.official && e.style === "frc") ||
+  (activeSt.includes(e.status) && e.startsAt > now - 2 * DAY && e.teams >= 2) ||
+  (e.status === "done" && e.startsAt > now - 21 * DAY && e.teams >= 4)
+)));
+
+const lightQual = (q) => ({
+  id: q.id, n: q.n, red: q.red.map((x) => x.name), blue: q.blue.map((x) => x.name),
+  score: q.score, result: q.result, rp: q.rp, bonuses: q.bonuses, absent: q.absent || [], at: q.at,
+});
+const lightRank = (r) => ({
+  rank: r.rank, name: r.name, rp: r.rp, avgRp: r.avgRp, w: r.wins, l: r.losses, t: r.ties,
+  played: r.played, avgScore: r.avgScore, avgAuto: r.avgAuto, avgOwn: r.avgOwn, peak: r.peak, bot: r.bot,
+});
+const lightBracket = (b) => (b?.series || []).map((s) => ({
+  id: s.id, label: s.label || s.name, a: s.teamA, b: s.teamB, result: s.result,
+  games: (s.games || []).map((g) => ({ score: g.score, winner: g.winner })),
+}));
+const lightTeams = (ts) => (ts || []).map((t) => ({
+  id: t.id, name: t.name, captain: t.captain, members: t.members.filter((m) => !m.bot).map((m) => m.name),
+  bench: t.bench, checkedIn: t.checkedIn, division: t.division, seed: t.seed, out: t.out,
+}));
+const histEntry = (ev, pe, divName, community) => ({
+  id: ev.id, parentId: pe.id, parent: pe.name, division: divName, date: pe.startsAt || ev.started || ev.created, community,
+  style: ev.config?.style, quals: (ev.quals || []).map(lightQual), rankings: (ev.rankings || []).map(lightRank),
+  alliances: ev.selection?.alliances || [], teams: lightTeams(ev.teams),
+  placings: ev.placings || [], champion: ev.champion, bracket: lightBracket(ev.bracket),
+});
+
+// ── History: every finished REBUILT event, official and community (finished events never change, so cached) ──
+const histCache = readJSON("history.json", {});
+if (histCache._v !== 2) { for (const k of Object.keys(histCache)) if (histCache[k]?.length > 1) delete histCache[k]; histCache._v = 2; } // re-pull events with divisions to pick up their finals
+const history = [];
+const finished = reb.filter((e) => e.status === "done");
+let newHist = 0;
+for (const pe of finished) {
+  if (pe.id === "_v") continue;
+  const community = !(pe.official && pe.style === "frc");
+  if (!histCache[pe.id]) {
+    const parent = (await get(`/events/${pe.id}`))?.event;
+    if (!parent) continue;
+    const subs = (parent.divisions || []).length ? parent.divisions.map((d) => ({ id: d.id, name: d.name })) : [{ id: parent.id, name: null }];
+    const out = [];
+    for (const d of subs) {
+      const ev = d.id === parent.id ? parent : (await get(`/events/${d.id}`))?.event;
+      if (ev) out.push(histEntry(ev, pe, d.name, community));
+    }
+    // Events with divisions end with a finals bracket between the division winners, held on the parent event.
+    if (subs[0].id !== parent.id && parent.bracket?.series?.length) out.push({ ...histEntry(parent, pe, "Finals", community), quals: [], rankings: [], finals: true });
+    histCache[pe.id] = out;
+    newHist++;
+    await sleep(80);
+  }
+  history.push(...histCache[pe.id]);
+}
+writeJSON("history.json", histCache);
+console.log(`History: ${finished.length} finished events (${newHist} new) · ${history.filter((h) => !h.community).length} official divisions`);
+
+// ── Tracked events, with their divisions ──
+const events = [];
+for (const c of tracked) {
+  const ev = (await get(`/events/${c.id}`))?.event;
+  if (!ev) continue;
+  const divisions = [];
+  for (const d of ev.divisions || []) {
+    const de = (await get(`/events/${d.id}`))?.event;
+    divisions.push({
+      id: d.id, name: d.name, status: de?.status || d.status,
+      drivers: (d.drivers || []).map((x) => x.name || x),
+      rankings: (de?.rankings || []).map(lightRank), quals: (de?.quals || []).map(lightQual),
+      alliances: de?.selection?.alliances || [], teams: lightTeams(de?.teams),
+      placings: de?.placings || [], champion: de?.champion || null, bracket: lightBracket(de?.bracket),
+    });
+  }
+  events.push({
+    id: ev.id, name: ev.config.name || c.name, style: ev.config.style, official: !!ev.official,
+    status: ev.status, phase: ev.phase, startsAt: ev.config.startsAt || c.startsAt, size: c.size, format: c.format,
+    maxTeams: ev.config.maxTeams, quals: ev.config.quals, alliancesN: ev.config.alliances,
+    divisionNames: ev.config.divisions || [], entrants: lightTeams(ev.teams),
+    divisions, rankings: (ev.rankings || []).map(lightRank), qualMatches: (ev.quals || []).map(lightQual),
+    alliances: ev.selection?.alliances || [], placings: ev.placings || [], champion: ev.champion || null,
+    bracket: lightBracket(ev.bracket),
+  });
+}
+console.log(`Scouting ${events.length} events (${events.filter((e) => e.official).length} official)`);
+
+// ── Profiles: start from every known driver, then follow teammates/opponents until nobody new turns up ──
+const hot = new Set(pinned);
+events.filter((e) => e.status !== "done").forEach((e) => e.entrants.forEach((t) => t.members.forEach((m) => hot.add(m))));
+const seeds = new Set(hot);
+history.forEach((h) => { h.rankings.forEach((r) => !r.bot && seeds.add(r.name)); h.teams.forEach((t) => t.members.forEach((m) => seeds.add(m))); });
+events.forEach((e) => { e.entrants.forEach((t) => t.members.forEach((m) => seeds.add(m))); e.divisions.forEach((d) => d.drivers.forEach((n) => seeds.add(n))); });
+
+const profCache = readJSON("profiles.json", {});
+const stale = (n) => FRESH || !profCache[n] || profCache[n].v !== 2 || now - profCache[n]._t > (hot.has(n) ? 6 * HOUR : 3 * DAY);
+const neighbours = (p) => (p?.v === 2 ? p.recent || [] : []).flatMap((m) => [...(m[4] || []), ...(m[5] || [])]);
+const seen = new Set(), queue = [];
+const enqueue = (n) => { if (n && !seen.has(n) && seen.size < MAX) { seen.add(n); queue.push(n); } };
+seeds.forEach(enqueue);
+let downloaded = 0, saveAt = 200, failed = 0;
+const stat = (o) => (o ? [o.games || 0, o.wins || 0, o.losses || 0, o.draws || 0] : [0, 0, 0, 0]);
+async function load(n) {
+  if (!stale(n)) return;
+  const r = await get(`/account/profile?name=${encodeURIComponent(n)}`);
+  downloaded++;
+  if (r === undefined) { failed++; return; } // couldn't reach it: try again next run, don't cache
+  const p = r?.profile;
+  if (!p) { profCache[n] = { _t: now, v: 2, missing: true }; return; }
+  const rr = p.rebuiltRanked?.modes || {};
+  const mode = (m) => m && {
+    rank: m.rank, rating: m.rating, peakRank: m.peakRank, peakRating: m.peakRating,
+    games: m.games, wins: m.wins, losses: m.losses, draws: m.draws, place: m.place,
+    placed: m.placed, bestStreak: m.bestStreak, elo: (m.elo || []).slice(-40),
+  };
+  const st = p.stats?.rebuilt;
+  profCache[n] = {
+    _t: now, v: 2, name: p.name, region: p.region, frcTeam: p.frcTeam, created: p.created, lastOnline: p.lastOnline,
+    title: p.rebuiltTitle || null,
+    ranked: { "1v1": mode(rr["1v1"]), "2v2": mode(rr["2v2"]), "3v3": mode(rr["3v3"]) },
+    events: p.events || null,
+    awards: (p.awards || []).filter((a) => a.game === "rebuilt").map((a) => ({ name: a.name, kind: a.kind, at: a.at })),
+    // [at, robot, scored, against, mates, foes, ranked, event]
+    recent: (p.matches?.rebuilt || []).map((m) => [m.at, m.team, m.scored, m.against, m.mates, m.foes, m.ranked ? 1 : 0, m.event ? 1 : 0]),
+    // every REBUILT match ever: [games, wins, losses, draws] per type
+    st: st ? { solo: stat(st.solo), multi: stat(st.multi), ranked: stat(st.ranked), games: st.games, hours: Math.round((st.seconds || 0) / 360) / 10, high: st.high, fav: st.favourite ? [st.favourite.team, st.favourite.name] : null } : null,
+  };
+  if (downloaded >= saveAt) { saveAt += 200; writeJSON("profiles.json", profCache); }
+}
+console.log(`Profiles: ${seeds.size} known drivers, crawling for more (cap ${MAX})…`);
+let next = 0, lastLog = 0;
+await Promise.all(Array.from({ length: 3 }, async () => {
+  while (true) {
+    if (next >= queue.length) { await sleep(300); if (next >= queue.length) break; continue; }
+    const n = queue[next++];
+    const before = downloaded;
+    await load(n);
+    neighbours(profCache[n]).forEach(enqueue);
+    if (next - lastLog >= 250) { lastLog = next; console.log(`  ${next}/${queue.length} drivers checked, ${downloaded} downloaded, ${rateLimited} rate-limit waits`); }
+    if (downloaded > before) await sleep(150);
+  }
+}));
+writeJSON("profiles.json", profCache);
+if (failed) console.log(`  ${failed} profiles couldn't be fetched this time; they'll be retried next run`);
+const profiles = {};
+for (const n of seen) if (profCache[n] && !profCache[n].missing) { const { _t, v, ...rest } = profCache[n]; profiles[n] = rest; }
+
+const data = {
+  fetchedAt: now, pinned: [...pinned],
+  catalog: reb.map((e) => ({ id: e.id, name: e.name, style: e.style, official: e.official, status: e.status, startsAt: e.startsAt, teams: e.teams, size: e.size })),
+  events, history, profiles,
+};
+writeFileSync(join(HERE, "data.js"), "window.SCOUT_DATA=" + JSON.stringify(data) + ";\n");
+console.log(`Wrote data.js: ${(JSON.stringify(data).length / 1048576).toFixed(1)} MB · ${events.length} events · ${history.length} past divisions/events · ${Object.keys(profiles).length} drivers`);
