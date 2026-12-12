@@ -20,16 +20,29 @@ Every driver is rated on one scale (50 = the median driver, 99 = the best):
 
 | Weight | Input |
 | --- | --- |
-| 32% | Match rating: points each driver adds to their alliance, solved match by match over official quals, playoffs and finals, community tournaments and their latest frsim games (1v1 games count less) |
-| 20% | Ranked rating: 3v3 counts most, 2v2 a bit less, 1v1 much less |
-| 18% | Tournament results (qual rank, playoff depth, finals, titles, community placings) |
-| 12% | Win rate, game by game (event games 1.5×, 1v1 games 0.4×) |
-| 7% | Experience (matches, hours, events entered) |
-| 6% | Own scoring per official event |
-| 5% | Recent form (latest 20 matches, 3v3 rating trend) |
+| 32% | Experience (matches, hours, events entered) |
+| 25% | Ranked rating: 3v3 counts most, 2v2 a bit less, 1v1 much less |
+| 20% | Match rating: how much each driver adds to their alliance's winning margin, solved match by match over every game we can see (1v1 games count less) |
+| 10% | Elo: updated after every match in order, event games count more |
+| 8% | Tournament results (qual rank, playoff depth, finals, titles, community placings) |
+| 5% | Own scoring per official event |
+| 0% | Win rate and recent form (shown on the site, but they added nothing on top of the rest) |
 | 0% | Blocks (ignored on purpose) |
 
 Recent results count most: a match or event from today counts fully, and its weight drops in a straight line to 1/10 at 30 days old. Anything older than a month counts 1/10 as much. No lifetime averages go into the score.
+
+## How accurate it is
+
+The weights come from a backtest in `backtest/`: every match we have (about 52,000) is predicted using only data from before it, and the weights that pick the most winners are kept. Picking the alliance with the higher total strength:
+
+| Test | Before | Now |
+| --- | --- | --- |
+| WCP Corgi Cup quals, predicted from data pulled before the event (413 matches) | 72.7% | 76.3% |
+| Past official quals (rolling, about 1,100 matches) | 73.7% | 76.1% |
+| Ranked games (about 33,000) | 72.0% | 73.0% |
+| Casual games (about 16,500) | 66.6% | 67.3% |
+
+To rerun it: `git show ffecb9d:data.js > backtest/data_pre.js`, then `node backtest/baseline.mjs`. `features.mjs` + `fit.mjs` refit the weights.
 
 ## Updating the data
 
