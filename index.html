@@ -870,28 +870,57 @@ function teamPower(limit) {
   </tbody></table></div>`;
 }
 
-// Alliance selection board: who's still available, who's gone, and your starred pick list, for one division.
-let SELTAB = localStorage.getItem("scout-seltab") || "avail";
+// Alliance selection board: best available, your starred pick list, who to pick next, and a cross-off
+// checkbox for drivers who've been taken (saved per division in this browser).
+let SELTAB = localStorage.getItem("scout-seltab") || "avail", SHOWGONE = false;
+const goneKey = (id) => "scout-gone:" + id, seatKey = (id) => "scout-seat:" + id;
+const goneSet = (id) => new Set(JSON.parse(localStorage.getItem(goneKey(id)) || "[]"));
 function selectionBoard(d, real, title) {
-  const src = d.src || {}, sel = src.sel;
+  const src = d.src || {}, sel = src.sel, key = src.id || EV.id + ":" + d.name, nA = EV.alliancesN || 8;
   const taken = new Map(); real.forEach((a) => [a.captain, ...a.picks].forEach((n) => taken.set(n, a.n)));
-  const declined = new Set(sel?.declined || []);
-  const status = (f) => taken.has(f.name) ? `<span class="chip">Alliance ${taken.get(f.name)}</span>` : declined.has(f.name) ? `<span class="chip" style="color:var(--red)">Declined</span>` : `<span class="chip acc">Available</span>`;
-  const mine = ME && real.find((a) => [a.captain, ...a.picks].includes(ME));
-  const mineNames = mine ? [mine.captain, ...mine.picks].filter((n) => byName[n]) : null;
-  const avail = d.members.filter((f) => !taken.has(f.name) && !declined.has(f.name));
-  const gain = (f) => (mineNames && mineNames.length < 4 ? allyPts([...mineNames, f.name].slice(0, 3)) - allyPts(mineNames.slice(0, 3)) : null);
-  const list = SELTAB === "stars" ? d.members.filter((f) => stars.has(f.name)) : avail;
-  const sorted = mineNames && SELTAB === "avail" ? [...list].sort((a, b) => gain(b) - gain(a) || b.score - a.score) : list;
-  const phase = sel?.done ? "Selection finished" : real.length ? `Selection in progress · ${real.filter((a) => a.picks.length).length ? "picks being made" : "captains set"}` : (src.phase === "quals" || d.members.some((f) => f.live)) ? "Selection starts after quals" : "Selection hasn't started";
-  const rows = sorted.slice(0, SELTAB === "stars" ? 999 : 40).map((f, i) => `<tr class="${f.name === ME ? "me" : ""}"><td>${starBtn(f.name)}</td><td class="num mono dim">${i + 1}</td>
-    <td><span class="name" data-p="${esc(f.name)}" style="cursor:pointer">${esc(f.name)}</span> ${teamTag(f.team)}</td><td>${scChip(f.score)}</td><td class="num mono">${fmt(f.xpts)}</td>
-    <td class="num mono">${f.live ? "#" + f.live.rank : '<span class="dim">—</span>'}</td>${mineNames ? `<td class="num mono">${taken.has(f.name) || declined.has(f.name) ? "—" : signed(gain(f))}</td>` : ""}<td>${status(f)}</td></tr>`).join("");
-  return `<section><div class="sec-h"><h2>${title} · alliance selection</h2><p>${phase}. Star (★) drivers to build your pick list; it's saved in this browser.${mineNames ? ` You're on Alliance ${mine.n}: "Adds" is how many points each driver would add to it.` : ""}</p></div>
-  <div class="tools"><div class="seg">${[["avail", `Best available (${avail.length})`], ["stars", `★ Your pick list (${d.members.filter((f) => stars.has(f.name)).length})`]].map(([k, l]) => `<button data-seltab="${k}" class="${SELTAB === k ? "on" : ""}">${l}</button>`).join("")}</div>
-  ${declined.size ? `<span class="mute">${declined.size} declined</span>` : ""}</div>
-  ${sorted.length ? `<div class="card" style="overflow:auto"><table class="mini"><thead><tr><th style="width:24px"></th><th class="num">#</th><th>Driver</th><th>Score</th><th class="num">xPts</th><th class="num">Qual rank</th>${mineNames ? '<th class="num">Adds</th>' : ""}<th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`
-    : `<div class="empty"><h4>${SELTAB === "stars" ? "No drivers starred in this division yet" : "Nobody left to pick"}</h4>${SELTAB === "stars" ? "Hit ★ next to any driver on Best available to add them." : ""}</div>`}</section>`;
+  // Before frsim names the captains, the top seeds in the qual standings (or by score before quals) will be them.
+  if (!real.length) [...d.members].sort((a, b) => (a.live?.rank || 999) - (b.live?.rank || 999) || b.score - a.score).slice(0, nA).forEach((f, i) => taken.set(f.name, i + 1));
+  const projCaps = !real.length;
+  const declined = new Set(sel?.declined || []), gone = goneSet(key);
+  const out = (f) => taken.has(f.name) || declined.has(f.name) || gone.has(f.name);
+  const status = (f) => taken.has(f.name) ? `<span class="chip">${projCaps ? "Captain " + taken.get(f.name) + " (seed)" : "Alliance " + taken.get(f.name)}</span>` : declined.has(f.name) ? `<span class="chip" style="color:var(--red)">Declined</span>` : gone.has(f.name) ? `<span class="chip">Crossed off</span>` : `<span class="chip acc">Available</span>`;
+  // Our alliance: the real one we're on, otherwise the seat picked below (default: none).
+  const mine = ME && (real.find((a) => [a.captain, ...a.picks].includes(ME)) || (projCaps && taken.has(ME) ? { n: taken.get(ME) } : null));
+  const seat = mine ? mine.n : +(localStorage.getItem(seatKey(key)) || 0);
+  const avail = d.members.filter((f) => !out(f));
+  // Snake draft: round 1 goes 1→N, round 2 N→1, round 3 1→N. Picks made so far = real picks, or crossed-off drivers
+  // beyond the captains while frsim's live picks aren't in the data yet.
+  const order = [1, 2, 3].flatMap((r) => (r % 2 ? [...Array(nA).keys()].map((i) => i + 1) : [...Array(nA).keys()].map((i) => nA - i)));
+  const made = real.reduce((s, a) => s + a.picks.length, 0) + [...gone].filter((n) => !taken.has(n) && !declined.has(n)).length;
+  const nextIdx = seat ? order.findIndex((a, i) => i >= made && a === seat) : -1;
+  const before = nextIdx >= 0 ? nextIdx - made : 0;
+  // Other captains are expected to take the best-scored available drivers first.
+  const likelyGone = new Set([...avail].sort((a, b) => b.score - a.score || b.xpts - a.xpts).filter((f) => f.name !== ME).slice(0, before).map((f) => f.name));
+  const pool = (SELTAB === "stars" && avail.some((f) => stars.has(f.name)) ? avail.filter((f) => stars.has(f.name)) : avail).filter((f) => f.name !== ME);
+  const ranked = [...pool].sort((a, b) => b.score - a.score || b.xpts - a.xpts);
+  const pick = ranked.find((f) => !likelyGone.has(f.name)), reach = ranked[0] && ranked[0] !== pick ? ranked[0] : null;
+  const recIdx = new Map(ranked.map((f, i) => [f.name, i + 1]));
+  const phase = sel?.done ? "Selection finished" : real.some((a) => a.picks.length) ? "Selection in progress" : real.length ? "Captains set" : (src.phase === "quals" || d.members.some((f) => f.live)) ? "Selection starts after quals" : "Selection hasn't started";
+  const nm = (f) => `<b class="name" data-p="${esc(f.name)}" style="cursor:pointer">${esc(f.name)}</b>`;
+  const card = pick ? `<div class="card" style="margin-bottom:14px;border-color:var(--acc)"><div class="mute" style="font-size:11px;text-transform:uppercase;letter-spacing:1px">Pick next${SELTAB === "stars" && avail.some((f) => stars.has(f.name)) ? " · from your pick list" : ""}</div>
+    <div style="display:flex;align-items:center;gap:10px;margin:6px 0 4px;font-size:18px">${nm(pick)} ${scChip(pick.score)} <span class="mono mute" style="font-size:13px">${fmt(pick.xpts)} xPts${pick.live ? " · qual #" + pick.live.rank : ""}</span></div>
+    <div class="mute" style="font-size:12.5px">${seat ? (nextIdx < 0 ? `Alliance ${seat} has no picks left.` : `Alliance ${seat}'s next pick is round ${Math.floor(nextIdx / nA) + 1}, ${before ? `after ${before} other pick${before > 1 ? "s" : ""}` : "right now"}.`) + (reach ? ` ${nm(reach)} is better but will likely be taken before then; grab them if they're still there.` : "") : "Choose your alliance number to account for picks made before your turn."}
+    Then: ${ranked.filter((f) => f !== pick && f !== reach && !likelyGone.has(f.name)).slice(0, 3).map(nm).join(", ") || "—"}.</div></div>` : "";
+  const list = SELTAB === "stars" ? d.members.filter((f) => stars.has(f.name)) : d.members;
+  const shown = (SHOWGONE ? list : list.filter((f) => !out(f))).sort((a, b) => out(a) - out(b) || (recIdx.get(a.name) || 999) - (recIdx.get(b.name) || 999) || b.score - a.score);
+  const hiddenN = list.filter(out).length;
+  const rows = shown.slice(0, SELTAB === "stars" ? 999 : 40).map((f) => `<tr class="${f.name === ME ? "me" : ""}" style="${out(f) ? "opacity:.45" : ""}">
+    <td><input type="checkbox" data-gone="${esc(f.name)}" data-gonekey="${esc(key)}" ${out(f) ? "checked" : ""} ${taken.has(f.name) || declined.has(f.name) ? "disabled" : ""} title="Cross off (taken)"></td><td>${starBtn(f.name)}</td>
+    <td class="num mono dim">${recIdx.get(f.name) || "—"}</td><td>${nm(f)} ${teamTag(f.team)}${f === pick ? ' <span class="chip acc">Pick next</span>' : likelyGone.has(f.name) ? ' <span class="chip">Likely gone</span>' : ""}</td><td>${scChip(f.score)}</td><td class="num mono">${fmt(f.xpts)}</td>
+    <td class="num mono">${f.live ? "#" + f.live.rank : '<span class="dim">—</span>'}</td><td>${status(f)}</td></tr>`).join("");
+  return `<section><div class="sec-h"><h2>${title} · alliance selection</h2><p>${phase}. Star (★) drivers for your pick list, and tick the box to cross a driver off once they're taken. Both are saved in this browser.</p></div>
+  <div class="tools"><div class="seg">${[["avail", `Best available (${avail.length})`], ["stars", `★ Your pick list (${d.members.filter((f) => stars.has(f.name) && !out(f)).length})`]].map(([k, l]) => `<button data-seltab="${k}" class="${SELTAB === k ? "on" : ""}">${l}</button>`).join("")}</div>
+  ${mine ? `<span class="chip acc">You're ${projCaps ? "projected captain of" : "on"} Alliance ${mine.n}</span>` : `<select data-seat="${esc(key)}" title="Which alliance are you?"><option value="0">Our alliance…</option>${[...Array(nA).keys()].map((i) => `<option value="${i + 1}" ${seat === i + 1 ? "selected" : ""}>Alliance ${i + 1}</option>`).join("")}</select>`}
+  ${hiddenN ? `<label class="mute" style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-showgone ${SHOWGONE ? "checked" : ""}> Show ${hiddenN} ${projCaps ? "captains / crossed off" : "crossed off / taken"}</label>` : ""}
+  ${gone.size ? `<button class="btn sm" data-goneclear="${esc(key)}">Reset cross-offs</button>` : ""}</div>
+  ${card}
+  ${shown.length ? `<div class="card" style="overflow:auto"><table class="mini"><thead><tr><th style="width:24px" title="Cross off">✓</th><th style="width:24px"></th><th class="num" title="Predicted pick order for you">Pick #</th><th>Driver</th><th>Score</th><th class="num">xPts</th><th class="num">Qual rank</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : `<div class="empty"><h4>${SELTAB === "stars" ? "No drivers on your pick list" : "Nobody left to pick"}</h4>${SELTAB === "stars" ? "Hit ★ next to any driver on Best available to add them." : ""}</div>`}</section>`;
 }
 
 function vGroups() {
@@ -1101,6 +1130,7 @@ function after() {
   const ra = $("#rkactive"); if (ra) ra.onchange = () => { RK.active = ra.value; RK.limit = 200; render(); };
   const mi = $("#mein"); if (mi) mi.onkeydown = (e) => { if (e.key === "Enter") setMe(mi.value.trim()); };
   const ep = $("#evpick"); if (ep) ep.onchange = () => { setEvent(ep.value); divSel = null; if (view === "events") view = "overview"; render(); };
+  document.querySelectorAll("[data-seat]").forEach((sl) => (sl.onchange = () => { localStorage.setItem(seatKey(sl.dataset.seat), sl.value); render(); }));
   const dp = $("#divpick"); if (dp) dp.onchange = () => { setDiv(dp.value); render(); };
   const ca = $("#cmpadd"); if (ca) ca.onchange = () => { const n = ca.value.trim(); if (byName[n] && !CMP.includes(n) && CMP.length < 4) { CMP.push(n); save(); render(); $("#cmpadd")?.focus(); } };
   document.querySelectorAll("[data-slot]").forEach((inp) => (inp.onchange = () => { const [k, i] = inp.dataset.slot.split(":"); PRED[k][+i] = inp.value.trim(); save(); render(); }));
@@ -1126,6 +1156,9 @@ document.addEventListener("click", (e) => {
   if ((el = t("th[data-sort]"))) { const k = el.dataset.sort; if (S.sort === k) S.dir *= -1; else { S.sort = k; S.dir = ["name", "fieldRank", "globalRank", "seen", "bestRankP", "liveRank", "division"].includes(k) ? 1 : -1; } return render(); }
   if ((el = t("[data-f]"))) { S.filter = el.dataset.f; return render(); }
   if ((el = t("[data-div]"))) { divSel = el.dataset.div; if (DIV) setDiv(el.dataset.div); return view === "groups" ? render() : go("groups"); }
+  if ((el = t("[data-gone]"))) { const k = el.dataset.gonekey, g = goneSet(k); el.checked ? g.add(el.dataset.gone) : g.delete(el.dataset.gone); localStorage.setItem(goneKey(k), JSON.stringify([...g])); return render(); }
+  if ((el = t("[data-showgone]"))) { SHOWGONE = el.checked; return render(); }
+  if ((el = t("[data-goneclear]"))) { localStorage.removeItem(goneKey(el.dataset.goneclear)); return render(); }
   if ((el = t("[data-seltab]"))) { SELTAB = el.dataset.seltab; localStorage.setItem("scout-seltab", SELTAB); return render(); }
   if ((el = t("[data-divscope]"))) { setDiv(el.dataset.divscope); return go("overview"); }
   if ((el = t("[data-cmprm]"))) { CMP.splice(CMP.indexOf(el.dataset.cmprm), 1); save(); return render(); }
