@@ -548,7 +548,7 @@ function groups() {
   if (!EV) return [];
   const mk = (name, members, src) => { const top = [...members].sort((a, b) => b.score - a.score); return { name, members: top, depth: mean(top.slice(0, 24).map((f) => f.score)), elite: top.filter((f) => f.score >= 80).length, fav: top[0], src }; };
   if (EV.divisionNames.length) return EV.divisionNames.map((dn) => mk(dn, FIELD_ALL.filter((f) => divOf(f) === dn.toLowerCase()), divSrc(dn)));
-  return [mk("Whole event", FIELD_ALL, { alliances: EV.alliances, teams: EV.entrants, placings: EV.placings, rankings: EV.rankings })];
+  return [mk("Whole event", FIELD_ALL, { alliances: EV.alliances, teams: EV.entrants, placings: EV.placings, rankings: EV.rankings, sel: EV.sel, phase: EV.phase })];
 }
 
 /* ───────────────── 5. UI helpers ───────────────── */
@@ -578,7 +578,7 @@ const save = () => { localStorage.setItem("scout-compare", JSON.stringify(CMP));
 
 function navHtml() {
   const g = groupTab();
-  const items = [["rankings", "Rankings"], ["me", "You"], ["events", "Events"], ["overview", "Overview"], ...(g ? [["groups", g]] : []), ["drivers", "Drivers"], ["compare", "Compare"], ["predict", "Predict"], ["picks", "Pick list"], ["method", "Method"]];
+  const items = [["rankings", "Rankings"], ["me", "You"], ["events", "Events"], ["overview", "Overview"], ...(g ? [["groups", g]] : []), ["drivers", "Drivers"], ["compare", "Compare"], ["predict", "Predict"], ...(g ? [] : [["picks", "Pick list"]]), ["method", "Method"]];
   if (view === "groups" && !g) view = "overview";
   return items.map(([k, l]) => `<button data-v="${k}" class="${view === k ? "on" : ""}">${l}</button>`).join("");
 }
@@ -588,6 +588,7 @@ function render() {
   $("#mebtn").className = "mebtn" + (m ? "" : " unset");
   $("#mebtn").innerHTML = m ? `<span class="av">${esc(m.name.charAt(0).toUpperCase())}</span>${esc(m.name)} <span class="mono dim">#${m.globalRank}</span>` : `<span class="av">?</span>Which driver are you?`;
   const noHero = view === "rankings" || view === "me";
+  if (view === "picks" && groupTab()) view = "groups";
   $("#app").innerHTML = (noHero ? "" : hero()) + ({ rankings: vRank, me: vMe, events: vEvents, overview: vOverview, groups: vGroups, drivers: vDrivers, compare: vCompare, predict: vPredict, picks: vPicks, method: vMethod }[view])();
   after();
 }
@@ -869,8 +870,32 @@ function teamPower(limit) {
   </tbody></table></div>`;
 }
 
+// Alliance selection board: who's still available, who's gone, and your starred pick list, for one division.
+let SELTAB = localStorage.getItem("scout-seltab") || "avail";
+function selectionBoard(d, real, title) {
+  const src = d.src || {}, sel = src.sel;
+  const taken = new Map(); real.forEach((a) => [a.captain, ...a.picks].forEach((n) => taken.set(n, a.n)));
+  const declined = new Set(sel?.declined || []);
+  const status = (f) => taken.has(f.name) ? `<span class="chip">Alliance ${taken.get(f.name)}</span>` : declined.has(f.name) ? `<span class="chip" style="color:var(--red)">Declined</span>` : `<span class="chip acc">Available</span>`;
+  const mine = ME && real.find((a) => [a.captain, ...a.picks].includes(ME));
+  const mineNames = mine ? [mine.captain, ...mine.picks].filter((n) => byName[n]) : null;
+  const avail = d.members.filter((f) => !taken.has(f.name) && !declined.has(f.name));
+  const gain = (f) => (mineNames && mineNames.length < 4 ? allyPts([...mineNames, f.name].slice(0, 3)) - allyPts(mineNames.slice(0, 3)) : null);
+  const list = SELTAB === "stars" ? d.members.filter((f) => stars.has(f.name)) : avail;
+  const sorted = mineNames && SELTAB === "avail" ? [...list].sort((a, b) => gain(b) - gain(a) || b.score - a.score) : list;
+  const phase = sel?.done ? "Selection finished" : real.length ? `Selection in progress · ${real.filter((a) => a.picks.length).length ? "picks being made" : "captains set"}` : (src.phase === "quals" || d.members.some((f) => f.live)) ? "Selection starts after quals" : "Selection hasn't started";
+  const rows = sorted.slice(0, SELTAB === "stars" ? 999 : 40).map((f, i) => `<tr class="${f.name === ME ? "me" : ""}"><td>${starBtn(f.name)}</td><td class="num mono dim">${i + 1}</td>
+    <td><span class="name" data-p="${esc(f.name)}" style="cursor:pointer">${esc(f.name)}</span> ${teamTag(f.team)}</td><td>${scChip(f.score)}</td><td class="num mono">${fmt(f.xpts)}</td>
+    <td class="num mono">${f.live ? "#" + f.live.rank : '<span class="dim">—</span>'}</td>${mineNames ? `<td class="num mono">${taken.has(f.name) || declined.has(f.name) ? "—" : signed(gain(f))}</td>` : ""}<td>${status(f)}</td></tr>`).join("");
+  return `<section><div class="sec-h"><h2>${title} · alliance selection</h2><p>${phase}. Star (★) drivers to build your pick list; it's saved in this browser.${mineNames ? ` You're on Alliance ${mine.n}: "Adds" is how many points each driver would add to it.` : ""}</p></div>
+  <div class="tools"><div class="seg">${[["avail", `Best available (${avail.length})`], ["stars", `★ Your pick list (${d.members.filter((f) => stars.has(f.name)).length})`]].map(([k, l]) => `<button data-seltab="${k}" class="${SELTAB === k ? "on" : ""}">${l}</button>`).join("")}</div>
+  ${declined.size ? `<span class="mute">${declined.size} declined</span>` : ""}</div>
+  ${sorted.length ? `<div class="card" style="overflow:auto"><table class="mini"><thead><tr><th style="width:24px"></th><th class="num">#</th><th>Driver</th><th>Score</th><th class="num">xPts</th><th class="num">Qual rank</th>${mineNames ? '<th class="num">Adds</th>' : ""}<th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : `<div class="empty"><h4>${SELTAB === "stars" ? "No drivers starred in this division yet" : "Nobody left to pick"}</h4>${SELTAB === "stars" ? "Hit ★ next to any driver on Best available to add them." : ""}</div>`}</section>`;
+}
+
 function vGroups() {
-  if (groupTab() === "Teams") return `<section>${teamPower()}</section><section><div class="sec-h"><h2>Every driver</h2><p>${field.length} drivers</p></div>${driverTable(field, { live: field.some((f) => f.live) })}</section>`;
+  if (groupTab() === "Teams") return `<section>${teamPower()}</section>${selectionBoard({ members: field, src: { sel: EV.sel, phase: EV.phase } }, [], esc(titleCase(EV.name)))}<section><div class="sec-h"><h2>Every driver</h2><p>${field.length} drivers</p></div>${driverTable(field, { live: field.some((f) => f.live) })}</section>`;
   const info = groups();
   if (!info.some((d) => d.members.length)) return `<section>${divisionStrip()}</section><section><div class="divtabs">${info.map((d) => `<div class="divcard"><div class="dn">${esc(titleCase(d.name))}</div><div class="ds"><div><b>—</b>drivers</div><div><b>—</b>depth</div><div><b>—</b>elite</div></div></div>`).join("")}</div></section>`;
   if (!divSel || !info.find((d) => d.name === divSel)) divSel = info[0].name;
@@ -887,8 +912,9 @@ function vGroups() {
   return `${info.length > 1 ? `<section><div class="divtabs">${info.map((x) => `<div class="divcard ${x.name === divSel ? "on" : ""}" data-div="${esc(x.name)}"><div class="dn">${esc(titleCase(x.name))}</div><div class="ds"><div><b>${x.members.length}</b>drivers</div><div><b>${fmt(x.depth, 1)}</b>depth</div><div><b>${x.elite}</b>elite</div></div></div>`).join("")}</div></section>` : ""}
   ${real.length ? `<section><div class="sec-h"><h2>${esc(titleCase(d.name))} · actual alliances</h2><p>As selected at the event${Object.keys(placeOf).length ? ", with playoff finish" : ""}.</p></div>
   <div class="alliances">${real.map((a) => { const ms = [a.captain, ...a.picks].map((n) => byName[n]).filter(Boolean); const t = teamFor(a.captain); const pl = t && placeOf[t.id]; return alCard(`Alliance ${a.n}`, ms, pl ? `<div class="mute" style="font-size:12px;margin-top:6px">${pl === 1 ? "<b style='color:var(--gold)'>🏆 Won</b>" : pl === 2 ? "Finalist" : "Out, " + ordinal(pl)}</div>` : ""); }).join("")}</div></section>` : ""}
-  <section><div class="sec-h"><h2>${esc(titleCase(d.name))} · projected alliances</h2><p>Top ${nA} by scout score as captains, then a snake draft. Real picks depend on who accepts.</p></div>
-  <div class="alliances">${caps.map((a, i) => alCard(`Alliance ${i + 1}`, [a.cap, ...a.picks])).join("")}</div></section>
+  ${selectionBoard(d, real, esc(titleCase(d.name)))}
+  ${d.src?.sel?.done ? "" : `<section><div class="sec-h"><h2>${esc(titleCase(d.name))} · projected alliances</h2><p>Top ${nA} by scout score as captains, then a snake draft. Real picks depend on who accepts.</p></div>
+  <div class="alliances">${caps.map((a, i) => alCard(`Alliance ${i + 1}`, [a.cap, ...a.picks])).join("")}</div></section>`}
   <section><div class="sec-h"><h2>${esc(titleCase(d.name))} · full scouting board</h2><p>${d.members.length} drivers${live ? " · event rankings included" : ""}. Click any driver for every match they've played. ${DIV === d.name ? '<span class="chip acc">Scouting this division</span>' : `<button class="btn sm" data-divscope="${esc(d.name)}">Scout only ${esc(titleCase(d.name))}</button>`}</p></div>
   ${driverTable(d.members, { live })}</section>`;
 }
@@ -1085,7 +1111,7 @@ function predAdd(k, n) { const arr = PRED[k]; if (arr.includes(n)) return; const
 document.addEventListener("click", (e) => {
   const t = (s) => e.target.closest(s);
   let el;
-  if ((el = t("[data-star]"))) { const n = el.dataset.star; stars.has(n) ? stars.delete(n) : stars.add(n); localStorage.setItem("corgi-stars", JSON.stringify([...stars])); document.querySelectorAll(`[data-star="${CSS.escape(n)}"]`).forEach((b) => b.classList.toggle("on", stars.has(n))); if (view === "picks" && !$("#drawer").classList.contains("on")) render(); e.stopPropagation(); return; }
+  if ((el = t("[data-star]"))) { const n = el.dataset.star; stars.has(n) ? stars.delete(n) : stars.add(n); localStorage.setItem("corgi-stars", JSON.stringify([...stars])); document.querySelectorAll(`[data-star="${CSS.escape(n)}"]`).forEach((b) => b.classList.toggle("on", stars.has(n))); if ((view === "picks" || view === "groups") && !$("#drawer").classList.contains("on")) render(); e.stopPropagation(); return; }
   if ((el = t("#nav button"))) return go(el.dataset.v);
   if (t("#mebtn")) return go("me");
   if ((el = t("[data-v2]"))) return go(el.dataset.v2);
@@ -1100,6 +1126,7 @@ document.addEventListener("click", (e) => {
   if ((el = t("th[data-sort]"))) { const k = el.dataset.sort; if (S.sort === k) S.dir *= -1; else { S.sort = k; S.dir = ["name", "fieldRank", "globalRank", "seen", "bestRankP", "liveRank", "division"].includes(k) ? 1 : -1; } return render(); }
   if ((el = t("[data-f]"))) { S.filter = el.dataset.f; return render(); }
   if ((el = t("[data-div]"))) { divSel = el.dataset.div; if (DIV) setDiv(el.dataset.div); return view === "groups" ? render() : go("groups"); }
+  if ((el = t("[data-seltab]"))) { SELTAB = el.dataset.seltab; localStorage.setItem("scout-seltab", SELTAB); return render(); }
   if ((el = t("[data-divscope]"))) { setDiv(el.dataset.divscope); return go("overview"); }
   if ((el = t("[data-cmprm]"))) { CMP.splice(CMP.indexOf(el.dataset.cmprm), 1); save(); return render(); }
   if (t("[data-cmpclear]")) { CMP.length = 0; save(); return render(); }

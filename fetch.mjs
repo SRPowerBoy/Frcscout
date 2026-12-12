@@ -127,6 +127,8 @@ writeJSON("history.json", histCache);
 console.log(`History: ${finished.length} finished events (${newHist} new) · ${history.filter((h) => !h.community).length} official divisions`);
 
 // ── Tracked events, with their divisions ──
+// Alliance selection state: whose turn it is and who has declined (frsim's own list).
+const lightSel = (e) => e?.selection ? { done: !!e.selection.done, turn: e.selection.turn ?? null, declined: e.selection.declined || [], pending: e.selection.pending ?? null } : null;
 const events = [];
 for (const c of tracked) {
   const ev = (await get(`/events/${c.id}`))?.event;
@@ -138,7 +140,7 @@ for (const c of tracked) {
       id: d.id, name: d.name, status: de?.status || d.status,
       drivers: (d.drivers || []).map((x) => x.name || x),
       rankings: (de?.rankings || []).map(lightRank), quals: (de?.quals || []).map(lightQual),
-      alliances: de?.selection?.alliances || [], teams: lightTeams(de?.teams),
+      alliances: de?.selection?.alliances || [], sel: lightSel(de), phase: de?.phase || null, teams: lightTeams(de?.teams),
       placings: de?.placings || [], champion: de?.champion || null, bracket: lightBracket(de?.bracket),
     });
   }
@@ -148,7 +150,7 @@ for (const c of tracked) {
     maxTeams: ev.config.maxTeams, quals: ev.config.quals, alliancesN: ev.config.alliances,
     divisionNames: ev.config.divisions || [], entrants: lightTeams(ev.teams),
     divisions, rankings: (ev.rankings || []).map(lightRank), qualMatches: (ev.quals || []).map(lightQual),
-    alliances: ev.selection?.alliances || [], placings: ev.placings || [], champion: ev.champion || null,
+    alliances: ev.selection?.alliances || [], sel: lightSel(ev), placings: ev.placings || [], champion: ev.champion || null,
     bracket: lightBracket(ev.bracket),
   });
 }
