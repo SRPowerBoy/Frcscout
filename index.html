@@ -930,7 +930,7 @@ function vMe() {
       <div class="grid" style="grid-template-columns:repeat(3,1fr)">
         <div><div class="bigrank" style="font-size:32px">#${f.fieldRank}<small>of ${field.length} ${DIV ? "in " + esc(titleCase(DIV)) : "in the field"}</small></div></div>
         <div><div class="mute" style="font-size:12px">${pr ? esc(titleCase(pr.g.name)) + (EV.divisionNames.length ? " division" : "") : f.division ? esc(titleCase(f.division)) + " division" : "Division"}</div><div style="font-size:17px;font-weight:700;margin-top:4px">${pr ? `#${pr.g.members.indexOf(f) + 1} of ${pr.g.members.length}` : EV.divisionNames.length ? "Not drawn yet" : "—"}</div></div>
-        <div><div class="mute" style="font-size:12px">${team >= 0 ? "Team power rank" : "Projected at alliance selection"}</div><div style="font-size:17px;font-weight:700;margin-top:4px">${team >= 0 ? `#${team + 1} of ${teamRows().length} · ${esc(f.entTeam.name)}` : pr ? pr.text : EV.divisionNames.length ? "Once divisions are drawn" : "—"}</div>${f.live ? `<div class="mute" style="margin-top:4px">Actual rank ${f.live.rank}/${f.live.of}</div>` : ""}</div>
+        <div><div class="mute" style="font-size:12px">${team >= 0 ? "Team power rank" : EV.style === "bracket" ? "Team" : "Projected at alliance selection"}</div><div style="font-size:17px;font-weight:700;margin-top:4px">${team >= 0 ? `#${team + 1} of ${teamRows().length} · ${esc(f.entTeam.name)}` : pr ? pr.text : EV.divisionNames.length ? "Once divisions are drawn" : "—"}</div>${f.live ? `<div class="mute" style="margin-top:4px">Actual rank ${f.live.rank}/${f.live.of}</div>` : ""}</div>
       </div>
       ${pr?.al ? `<div class="sub" style="margin-top:18px">Your projected alliance</div><div style="display:flex;gap:14px;flex-wrap:wrap">${pr.al.map((x) => `<span>${nameLink(x.name)} ${scChip(x.score)}</span>`).join("")}</div>` : ""}
       <div class="sub" style="margin-top:18px">Biggest threats ${pr && EV.divisionNames.length ? "in your division" : "in the field"}</div><div style="display:flex;gap:14px;flex-wrap:wrap">${threats.map((x) => `<span>${nameLink(x.name)} ${scChip(x.score)}</span>`).join("")}</div>
@@ -1170,7 +1170,8 @@ function selectionBoard(d, real, title) {
 }
 
 function vGroups() {
-  if (groupTab() === "Teams") return `<section>${teamPower()}</section>${selectionBoard({ members: field, src: { sel: EV.sel, phase: EV.phase } }, [], esc(titleCase(EV.name)))}<section><div class="sec-h"><h2>Every driver</h2><p>${field.length} drivers</p></div>${driverTable(field, { live: field.some((f) => f.live) })}</section>`;
+  // Bracket events (1v1 / doubles / fixed teams) have no alliance selection: teams sign up together.
+  if (groupTab() === "Teams") return `<section>${teamPower()}</section><section><div class="sec-h"><h2>Every driver</h2><p>${field.length} drivers</p></div>${driverTable(field, { live: field.some((f) => f.live) })}</section>`;
   const info = groups();
   if (!info.some((d) => d.members.length)) return `<section>${divisionStrip()}</section><section><div class="divtabs">${info.map((d) => `<div class="divcard"><div class="dn">${esc(titleCase(d.name))}</div><div class="ds"><div><b>—</b>drivers</div><div><b>—</b>depth</div><div><b>—</b>elite</div></div></div>`).join("")}</div></section>`;
   if (!divSel || !info.find((d) => d.name === divSel)) divSel = info[0].name;
