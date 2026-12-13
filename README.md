@@ -22,8 +22,8 @@ Every driver is rated on one scale (50 = the median driver, 99 = the best):
 | Weight | Input |
 | --- | --- |
 | 32% | Experience (matches, hours, events entered) |
-| 25% | Ranked rating: 3v3 counts most, 2v2 a bit less, 1v1 much less |
-| 15% | Match rating: how much each driver adds to their alliance's winning margin, solved match by match over every game we can see (1v1 games count less) |
+| 25% | Ranked rating: 3v3 counts most, 2v2 a bit less, 1v1 very little |
+| 15% | Match rating: how much each driver adds to their alliance's winning margin, solved match by match over every game we can see (1v1 games count 0.2× a team game) |
 | 10% | Elo: updated after every match in order, event games count more |
 | 8% | Tournament results (qual rank, playoff depth, finals, titles, community placings) |
 | 10% | Adjusted scoring: points you put up per match beyond what your teammates, your robot and the level of the opponents explain (all solved together over every match) |
