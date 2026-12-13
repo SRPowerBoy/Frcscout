@@ -611,13 +611,13 @@ const RM = (() => {
 const RBASE = (() => {
   const d = RM.filter((r) => r.res != null);
   const wavg = (rows, wf) => rows.reduce((s, r) => s + wf(r) * r.res, 0) / (rows.reduce((s, r) => s + wf(r), 0) || 1);
-  return { res: wavg(d, (r) => r.w), res1: wavg(d.filter((r) => r.size === 1), (r) => rw(r.at)), res3: wavg(d.filter((r) => r.size > 1), (r) => rw(r.at)), adj: mean(RM.filter((r) => r.adjPts != null).map((r) => r.adjPts)) };
+  return { res: wavg(d, (r) => r.w), res1: wavg(d.filter((r) => r.size === 1), (r) => rw(r.at)), res3: wavg(d.filter((r) => r.size === 3), (r) => rw(r.at)), adj: mean(RM.filter((r) => r.adjPts != null).map((r) => r.adjPts)) };
 })();
 // Practice effect: how results change with a driver's lifetime games on that robot, fitted jointly with each robot's own effect.
 const PRACTICE = (() => {
   const B = [[0, 10, "under 10"], [10, 30, "10–29"], [30, 75, "30–74"], [75, 150, "75–149"], [150, 1e9, "150+"]];
   const bk = (g) => B.findIndex(([lo, hi]) => g >= lo && g < hi);
-  const d = RM.filter((r) => r.res != null && D.profiles[r.owner]?.rb?.length).map((r) => ({ t: r.team, b: bk(rbGames(r.owner, r.team)), y: r.res, w: rw(r.at) }));
+  const d = RM.filter((r) => r.res != null && r.size === 3 && D.profiles[r.owner]?.rb?.length).map((r) => ({ t: r.team, b: bk(rbGames(r.owner, r.team)), y: r.res, w: rw(r.at) }));
   const rob = new Map(), bef = B.map(() => 0);
   for (let it = 0; it < 12; it++) {
     const acc = new Map(); d.forEach((r) => { const a = acc.get(r.t) || [0, 0]; a[0] += r.w * (r.y - bef[r.b]); a[1] += r.w; acc.set(r.t, a); });
@@ -635,24 +635,27 @@ function robotStats(keep = () => true) {
   const get = (t) => { if (!R.has(t)) R.set(t, { team: t, n: 0, games: 0, w: 0, l: 0, rS: 0, rW: 0, rW2: 0, r1: [0, 0], r3: [0, 0], adj: [0, 0], topN: 0, recent7: 0, prev: 0, drivers: new Map(), mode: { 1: mode0(), 2: mode0(), 3: mode0() }, solo: { n: 0, pts: 0 }, ev: { n: 0, w: 0, l: 0 }, rk: { n: 0, w: 0, l: 0 } }); return R.get(t); };
   for (const x of RM) {
     if (!keep(x)) continue;
-    const r = get(x.team);
-    r.n++; r.drivers.set(x.owner, (r.drivers.get(x.owner) || 0) + 1);
-    x.at >= cut7 ? r.recent7++ : r.prev++;
-    if (top100.has(x.owner)) r.topN++;
+    // The ranking itself comes only from 3v3 games; 1v1, 2v2 and solo runs are kept for the per-mode breakdown.
+    const r = get(x.team), is3 = x.size === 3;
     if (x.solo) { r.solo.n++; r.solo.pts += x.s; continue; }
     const md = r.mode[x.size]; md.n++; md.pts += x.s / (1 + x.mates.length); md.opp += x.a / x.foes.length;
     if (x.adjPts != null) { r.adj[0] += x.adjPts; r.adj[1]++; }
+    if (x.res != null) { if (x.win) md.w++; else md.l++; if (x.size === 1) { r.r1[0] += rw(x.at) * x.res; r.r1[1] += rw(x.at); } }
+    if (!is3) continue;
+    r.n++; r.drivers.set(x.owner, (r.drivers.get(x.owner) || 0) + 1);
+    x.at >= cut7 ? r.recent7++ : r.prev++;
+    if (top100.has(x.owner)) r.topN++;
     if (x.res == null) continue;
-    r.games++; if (x.win) { r.w++; md.w++; } else { r.l++; md.l++; }
+    r.games++; if (x.win) r.w++; else r.l++;
     const bucket = x.event ? r.ev : x.ranked ? r.rk : null; if (bucket) { bucket.n++; x.win ? bucket.w++ : bucket.l++; }
-    r.rS += x.w * x.res; r.rW += x.w; r.rW2 += x.w * x.w;
-    const rb = x.size === 1 ? r.r1 : r.r3; rb[0] += rw(x.at) * x.res; rb[1] += rw(x.at);
+    const w3 = rw(x.at); r.rS += w3 * x.res; r.rW += w3; r.rW2 += w3 * w3;
+    r.r3[0] += w3 * x.res; r.r3[1] += w3;
   }
   const list = [...R.values()].filter((r) => r.n >= 30);
   const shr = (sum, w, base, k) => (w ? (sum / w - base) * (w / (w + k)) : 0);
   const tot7 = list.reduce((s, r) => s + r.recent7, 0) || 1, totP = list.reduce((s, r) => s + r.prev, 0) || 1, topTot = list.reduce((s, r) => s + r.topN, 0) || 1;
   list.forEach((r) => {
-    r.edge = shr(r.rS, r.rW, RBASE.res, 40); r.edge1 = shr(r.r1[0], r.r1[1], RBASE.res1, 25); r.edge3 = shr(r.r3[0], r.r3[1], RBASE.res3, 25);
+    r.edge = shr(r.rS, r.rW, RBASE.res3, 40); r.edge1 = shr(r.r1[0], r.r1[1], RBASE.res1, 25); r.edge3 = shr(r.r3[0], r.r3[1], RBASE.res3, 25);
     r.ci = r.rW ? (1.96 * Math.sqrt(0.21 * r.rW2)) / r.rW : 0.5; // 95% range on the edge
     r.adjPts1 = r.adj[1] >= 15 ? (r.adj[0] / r.adj[1] - RBASE.adj) * (r.adj[1] / (r.adj[1] + 30)) : null;
     r.winPct = r.games ? r.w / r.games : null; r.nDrivers = r.drivers.size;
@@ -661,7 +664,7 @@ function robotStats(keep = () => true) {
   });
   const z = (k) => { const v = list.map((r) => r[k]).filter((x) => x != null), m = mean(v), s = sd(v); return (r) => (r[k] == null ? -0.5 : (r[k] - m) / s); };
   const zE = z("edge"), zP = z("adjPts1"), zT = z("topShare");
-  list.forEach((r) => { r.rs = 0.65 * zE(r) + 0.2 * zP(r) + 0.15 * zT(r); r.conf = r.games >= 1500 ? 3 : r.games >= 400 ? 2 : 1; });
+  list.forEach((r) => { r.rs = 0.85 * zE(r) + 0.15 * zT(r); r.conf = r.games >= 1000 ? 3 : r.games >= 250 ? 2 : 1; });
   list.sort((a, b) => b.rs - a.rs);
   const rsd = sd(list.map((r) => r.rs)), rm = mean(list.map((r) => r.rs));
   // 60 = an average robot; each standard deviation is 15 points.
@@ -686,7 +689,7 @@ const ROBOTS = robotStats();
 // plus how they've actually done on it beyond that (pulled toward 0 when they've played it little).
 function myRobots(name) {
   if (!D.profiles[name]) return null;
-  const mine = RM.filter((x) => x.owner === name && x.res != null), at30 = PRACTICE.ok ? PRACTICE.at(30) : 0;
+  const mine = RM.filter((x) => x.owner === name && x.res != null && x.size === 3), at30 = PRACTICE.ok ? PRACTICE.at(30) : 0;
   return ROBOTS.map((r) => {
     const g = rbGames(name, r.team), prac = PRACTICE.ok ? PRACTICE.at(g) - at30 : 0;
     const ms = mine.filter((x) => x.team === r.team);
@@ -1420,7 +1423,7 @@ function robotReview(r) {
   const good = [], bad = [];
   const e1 = rk("edge1"), e3 = rk("edge3"), sc = rk("adjPts1");
   (e1 <= 5 ? good : e1 > L - 5 ? bad : []).push(`${e1 <= 5 ? "one of the best" : "one of the weakest"} in 1v1 once the driver is accounted for (${pp(r.edge1)} pts of win chance, #${e1})`);
-  (e3 <= 5 ? good : e3 > L - 5 ? bad : []).push(`${e3 <= 5 ? "wins more than expected" : "wins less than expected"} in 2v2/3v3 (${pp(r.edge3)}, #${e3})`);
+  (e3 <= 5 ? good : e3 > L - 5 ? bad : []).push(`${e3 <= 5 ? "wins more than expected" : "wins less than expected"} in 3v3 (${pp(r.edge3)}, #${e3})`);
   if (r.adjPts1 != null) (sc <= 5 ? good : sc > L - 5 ? bad : []).push(`${sc <= 5 ? "scores more" : "scores less"} in 1v1 than the same drivers do on other robots (${signed(r.adjPts1)} pts a match, #${sc})`);
   if (r.trend > 0.01) good.push(`getting more popular (${(r.use7 * 100).toFixed(1)}% of games this week, up ${(r.trend * 100).toFixed(1)} pts)`);
   if (r.trend < -0.01) bad.push(`falling out of use (${(r.use7 * 100).toFixed(1)}% of games this week, down ${(-r.trend * 100).toFixed(1)} pts)`);
@@ -1480,34 +1483,34 @@ function vRobots() {
   const shown = list.filter((r) => !ROBALLOWED || allowed(r.team)).sort((a, b) => sorters[sortKey](b) - sorters[sortKey](a) || b.rs - a.rs);
   const best = (k) => [...list].filter((r) => r[k] != null && r.games >= 300).sort((a, b) => b[k] - a[k])[0];
   const mostPicked = [...list].sort((a, b) => (picked.get(b.team) || 0) - (picked.get(a.team) || 0))[0];
-  const cards = [["Best overall", list[0], (r) => `Robot score ${r.rscore}`], ["Best in 1v1", best("edge1"), (r) => `${pp(r.edge1)} win chance vs average`], ["Best in 2v2/3v3", best("edge3"), (r) => `${pp(r.edge3)} win chance vs average`], ["Top scorer (1v1)", best("adjPts1"), (r) => `${signed(Math.round(r.adjPts1))} pts vs the same drivers' average`],
+  const cards = [["Best overall", list[0], (r) => `Robot score ${r.rscore}`], ["Best in 1v1", best("edge1"), (r) => `${pp(r.edge1)} win chance vs average`], ["Top scorer (1v1)", best("adjPts1"), (r) => `${signed(Math.round(r.adjPts1))} pts vs the same drivers' average`],
     EV && pickedTot ? ["Most picked here", mostPicked, (r) => `${pctD(picked.get(r.team) || 0, pickedTot)} of ${esc(titleCase(EV.name))} games`] : ["Rising", best("trend"), (r) => `${(r.use7 * 100).toFixed(1)}% of games this week`]];
   const starred = shown.filter((r) => rstars.has(String(r.team)));
   const row = (r) => {
     const m = mineBy.get(r.team), pk = picked.get(r.team) || 0, pb = partnerBots.get(r.team);
     return `<tr data-robopen="${r.team}" style="cursor:pointer;${allowed(r.team) ? "" : "opacity:.45"}" class="${ROBOPEN === r.team ? "me" : ""}"><td><button class="star ${rstars.has(String(r.team)) ? "on" : ""}" data-rstar="${r.team}" title="Add to your robot pick list">★</button></td><td class="num mono dim">${r.rank}</td><td>${tierChip(r.tier)}</td>
     <td><b>${r.team}</b> <span class="mute">${esc(robotName(r.team))}</span>${pb ? ` <span class="chip acc" title="Your alliance partner's main robot this event">${pb.map(esc).join(", ")}</span>` : ""}${allowed(r.team) ? "" : ' <span class="chip">Not allowed here</span>'}</td><td class="num">${scChip(r.rscore)}</td>
-    <td class="num mono" style="color:${r.edge >= 0 ? "var(--good)" : "var(--red)"}">${pp(r.edge, 2)}<span class="dim" style="font-size:11px"> ±${(r.ci * 100).toFixed(1)}</span></td><td class="num mono">${pp(r.edge1)}</td><td class="num mono">${pp(r.edge3)}</td>
+    <td class="num mono" style="color:${r.edge >= 0 ? "var(--good)" : "var(--red)"}">${pp(r.edge, 2)}<span class="dim" style="font-size:11px"> ±${(r.ci * 100).toFixed(1)}</span></td><td class="num mono">${pp(r.edge1)}</td>
     <td class="num mono">${r.adjPts1 != null ? signed(Math.round(r.adjPts1 * 10) / 10) : "—"}</td><td class="num mono">${r.winPct != null ? (100 * r.winPct).toFixed(1) + "%" : "—"}</td>
     ${EV ? `<td class="num mono">${pk ? `${pk} <span class="dim">${pctD(pk, pickedTot)}</span>` : '<span class="dim">—</span>'}</td>` : ""}
     ${mine ? `<td class="num mono" title="Robot score × your skill on it">${m ? `<b>${Math.round(m.fit)}</b> <span class="dim" style="font-size:11px">×${m.skill.toFixed(2)}</span>` : "—"}</td>` : ""}
     <td class="num mono">${(r.use7 * 100).toFixed(1)}% <span style="color:${r.trend >= 0 ? "var(--good)" : "var(--red)"}">${r.trend >= 0 ? "▲" : "▼"}</span></td><td class="num mono">${pct(r.topShare)}</td><td class="num mono">${fmt(r.games)}</td><td>${confBars(r.conf + 1)}</td></tr>`;
   };
   const cols = 14 + (EV ? 1 : 0) + (mine ? 1 : 0);
-  const head = `<thead><tr><th style="width:24px"></th><th class="num">#</th><th>Tier</th><th>Robot</th><th class="num" title="Overall pick-list score; 60 = average robot">Score</th><th class="num" title="How much more often it wins than the drivers' strength predicts, vs the average robot (percentage points), with its 95% range">Edge</th><th class="num">1v1 edge</th><th class="num">Team edge</th><th class="num" title="1v1 points vs the same drivers on other robots">1v1 pts adj</th><th class="num" title="Raw win rate, not adjusted for drivers">Raw win</th>${EV ? `<th class="num" title="Event games by this event's drivers on it since the event started">Picked here</th>` : ""}${mine ? `<th class="num" title="Fit: robot score × your skill on it (see Your robots)">Fit for you</th>` : ""}<th class="num">Used this week</th><th class="num" title="Share of the top 100 drivers' games">Top-100 pick</th><th class="num">Games</th><th>Data</th></tr></thead>`;
+  const head = `<thead><tr><th style="width:24px"></th><th class="num">#</th><th>Tier</th><th>Robot</th><th class="num" title="Overall pick-list score; 60 = average robot">Score</th><th class="num" title="How much more often it wins 3v3 games than the drivers' strength predicts, vs the average robot (percentage points), with its 95% range">3v3 edge</th><th class="num" title="Shown for reference; not part of the ranking">1v1 edge</th><th class="num" title="1v1 points vs the same drivers on other robots">1v1 pts adj</th><th class="num" title="Raw 3v3 win rate, not adjusted for drivers">Raw 3v3 win</th>${EV ? `<th class="num" title="Event games by this event's drivers on it since the event started">Picked here</th>` : ""}${mine ? `<th class="num" title="Fit: robot score × your skill on it (see Your robots)">Fit for you</th>` : ""}<th class="num">Used this week</th><th class="num" title="Share of the top 100 drivers' games">Top-100 pick</th><th class="num">Games</th><th>Data</th></tr></thead>`;
   const grid = [...ROBOTS].sort((a, b) => b.games - a.games).slice(0, 12);
   const sel = (id, cur, opts) => `<select data-${id}>${opts.map(([v, l]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
   const heat = (a) => `color:${a >= 0 ? "var(--good)" : "var(--red)"};background:${a >= 0 ? `rgba(60,200,120,${Math.min(0.35, Math.abs(a))})` : `rgba(240,80,80,${Math.min(0.35, Math.abs(a))})`}`;
   return `<section><div class="sec-h"><h2>Your robots</h2><p>${ME ? `Which robot ${esc(ME)} should actually go for` : "Ranked for you"}${ruled ? ` · only robots allowed in ${esc(titleCase(EV.name))}` : ""}.</p></div>${myRobotsSection(mine, ROBALLOWED ? allowed : () => true)}</section>
-  <section><div class="sec-h"><h2>Robot pick list</h2><p>Every robot in REBUILT, ranked from ${fmt(RM.length)} driver-matches. Good drivers prefer certain robots, so each result is compared with what the drivers' strength predicted; the <b>edge</b> is what's left over, credited to the robot. Click a robot for its full review.</p></div>
+  <section><div class="sec-h"><h2>Robot pick list</h2><p>Every robot in REBUILT, ranked from ${fmt(RM.filter((x) => x.size === 3).length)} 3v3 driver-matches (1v1 and 2v2 don't count toward the ranking). Good drivers prefer certain robots, so each result is compared with what the drivers' strength predicted; the <b>edge</b> is what's left over, credited to the robot. Click a robot for its full review.</p></div>
   <div class="tools">Scope ${sel("robscope", scopeNames ? ROBSCOPE : "all", [["all", "All of frsim"], ...(EV ? [["event", `Drivers in ${esc(titleCase(EV.name))}`]] : []), ...(EV && scopeDiv ? [["div", `Drivers in ${esc(titleCase(scopeDiv))}`]] : [])])}
-  Sort by ${sel("robsort", sortKey, [["score", "Robot score"], ...(mine ? [["fit", "Best for you"]] : []), ...(EV ? [["picked", "Picked here"]] : []), ["edge", "Edge"], ["edge1", "1v1 edge"], ["edge3", "Team edge"], ["pts", "1v1 scoring"], ["use", "Used this week"], ["games", "Games"]])}
+  Sort by ${sel("robsort", sortKey, [["score", "Robot score"], ...(mine ? [["fit", "Best for you"]] : []), ...(EV ? [["picked", "Picked here"]] : []), ["edge", "3v3 edge"], ["edge1", "1v1 edge"], ["pts", "1v1 scoring"], ["use", "Used this week"], ["games", "Games"]])}
   <span class="mute">${EV ? `Event: ${esc(titleCase(EV.name))}${pickedTot ? ` · ${fmt(pickedTot)} event games with a known robot` : ""} (change it on Events)` : "Pick an event on Events to see what's picked there"}</span>
   ${ruled ? `<label class="mute" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-roballowed ${ROBALLOWED ? "checked" : ""}> Only allowed robots</label>` : ""}</div>
   <div class="divtabs" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${cards.filter(([, r]) => r).map(([t, r, d]) => `<div class="divcard" data-robopen="${r.team}" style="cursor:pointer"><div class="mute" style="font-size:11px;text-transform:uppercase;letter-spacing:1px">${t}</div><div class="dn">${r.team} ${esc(robotName(r.team))}</div><div class="mute" style="font-size:12.5px">${d(r)}</div></div>`).join("")}</div></section>
   ${starred.length ? `<section><div class="sec-h"><h2>★ Your robot list</h2><p>Saved in this browser.</p></div><div class="card" style="overflow:auto"><table class="mini">${head}<tbody>${starred.map(row).join("")}</tbody></table></div></section>` : ""}
   <section><div class="card" style="overflow:auto"><table class="mini">${head}<tbody>${shown.map((r) => row(r) + (ROBOPEN === r.team ? `<tr><td colspan="${cols}" style="white-space:normal;padding:0 0 12px">${robotReview(r)}</td></tr>` : "")).join("")}</tbody></table></div>
-  <p class="note">60 is an average robot. Tiers: S 80+, A 65+, B 50+, C 35+, D below. Score = 65% overall edge, 20% driver-adjusted 1v1 scoring, 15% how often the top 100 drivers pick it. Edges are percentage points of win chance vs the average robot, with the 95% range; small samples are pulled toward average.${scopeNames ? " Scoped to this event's drivers (their matches anywhere on frsim)." : ""}</p></section>
+  <p class="note">60 is an average robot. Tiers: S 80+, A 65+, B 50+, C 35+, D below. Ranked from 3v3 games only. Score = 85% 3v3 edge, 15% how often the top 100 drivers pick it in 3v3. 1v1 numbers are shown for reference. Edges are percentage points of win chance vs the average robot, with the 95% range; small samples are pulled toward average.${scopeNames ? " Scoped to this event's drivers (their matches anywhere on frsim)." : ""}</p></section>
   ${PRACTICE.ok ? `<section><div class="sec-h"><h2>How much practice on a robot matters</h2><p>Win chance compared with a driver's first 10 games on a robot, fitted from every match alongside each robot's own effect.</p></div><div class="card"><table class="mini"><thead><tr><th>Lifetime games on that robot</th>${PRACTICE.B.map(([, , l]) => `<th class="num">${l}</th>`).join("")}</tr></thead><tbody><tr><td>Win chance vs under 10</td>${PRACTICE.eff.map((e) => `<td class="num mono">${pp(e)}</td>`).join("")}</tr><tr><td class="dim">Matches</td>${PRACTICE.n.map((n) => `<td class="num mono dim">${fmt(n)}</td>`).join("")}</tr></tbody></table><p class="note" style="margin:10px 0 0">Part of this is selection (people keep playing robots they're good on), so treat it as an upper bound on what practice alone gives.</p></div></section>` : ""}
   <section><div class="sec-h"><h2>1v1 head to head</h2><p>The ${grid.length} most-played robots. Each cell: how row does against column, adjusted for both drivers (percentage points of win chance), from games where both drivers' records name their robot. Blank = fewer than 15 games.</p></div>
   <div class="card" style="overflow:auto"><table class="mini"><thead><tr><th></th>${grid.map((c) => `<th class="num">${c.team}</th>`).join("")}</tr></thead><tbody>${grid.map((r) => `<tr><td><b>${r.team}</b> <span class="dim">${esc(robotName(r.team).slice(0, 14))}</span></td>${grid.map((c) => { const v = r.vs?.get(c.team); if (r === c || !v || v.n < 15) return '<td class="num dim">·</td>'; const a = v.res / v.n; return `<td class="num mono" title="${v.n} games, ${pct(v.w / v.n)} raw" style="${heat(a)}">${pp(a)}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div></section>`;
