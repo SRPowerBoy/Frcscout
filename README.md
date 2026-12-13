@@ -59,6 +59,10 @@ Then commit and push `data.js` to update the live site.
 
 Unofficial; not affiliated with FRS Simulator or WCP.
 
+## Renamed players
+
+frsim lists every player's old names and when they changed. The fetcher merges an old name's profile into the current one and rewrites every match, event and ranking to the current name, using whoever held the name at that time (in case a name gets reused). On the site, old names work in search, in "You", Compare, the predictor and the builder, and a driver's page shows "Formerly …".
+
 ## Live updates
 
 `.github/workflows/live.yml` runs `node fetch.mjs --live` every 5 minutes. That pull fetches only the events and the drivers in live or upcoming events, takes a few seconds, and deploys to Pages. A full pull runs once a day. Open pages check `version.json` and reload in place when new data is out. GitHub can start scheduled runs a few minutes late.

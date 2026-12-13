@@ -254,6 +254,10 @@ tr.me td{background:rgba(255,154,60,.09)!important}
 <script>
 "use strict";
 const D = window.SCOUT_DATA;
+// frsim lets players rename: the data already uses everyone's current name; this turns an old name into it.
+const ALIASES = D.aliases || {};
+const curName = (n) => (typeof n === "string" && n && !D.profiles[n] && ALIASES[n]) || n;
+const oldNames = (n) => (D.profiles[n]?.was || []).map(([o]) => o);
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (n, d = 0) => (n == null || isNaN(n) ? "—" : Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
@@ -753,7 +757,8 @@ const stTxt = (e) => (e.status === "done" ? "Finished" : e.status === "cancelled
 const EVENTS = [...D.events].sort((a, b) => { const o = { live: 0, up: 1, done: 2 }; return o[stCls(a)] - o[stCls(b)] || (stCls(a) === "done" ? b.startsAt - a.startsAt : a.startsAt - b.startsAt); });
 let SHOWC = localStorage.getItem("scout-community") === "1";
 const visEvents = () => EVENTS.filter((e) => SHOWC || e.official || e === EV);
-let ME = localStorage.getItem("scout-me") || "";
+let ME = curName(localStorage.getItem("scout-me") || "");
+if (ME) localStorage.setItem("scout-me", ME);
 const meF = () => byName[ME] || null;
 const evNames = (e) => { const s = new Set(); e.entrants.forEach((t) => t.members.forEach((m) => s.add(m))); e.divisions.forEach((d) => d.drivers.forEach((n) => s.add(n))); return [...s]; };
 const evKind = (e) => (e.style === "bracket" ? `${e.size ? e.size + "v" + e.size + " " : ""}bracket` : `FRC-style${e.divisionNames.length ? " · " + e.divisionNames.length + " divisions" : ""}`);
@@ -799,13 +804,13 @@ const rankBadge = (m, label) => m?.placed ? `<span class="rankb ${rankCls(m.rank
 const teamTag = (t) => (t ? `<span class="team">${t}</span>` : "");
 const trendTag = (t) => (t == null ? '<span class="dim">—</span>' : t > 15 ? `<span class="up">▲ ${t}</span>` : t < -15 ? `<span class="down">▼ ${-t}</span>` : `<span class="mute">● ${t > 0 ? "+" : ""}${t}</span>`);
 const nameLink = (n) => (byName[n] ? `<span class="lnk" data-p="${esc(n)}">${esc(n)}</span>` : `<span class="mute">${esc(n)}</span>`);
-const stars = new Set(JSON.parse(localStorage.getItem("corgi-stars") || "[]"));
+const stars = new Set(JSON.parse(localStorage.getItem("corgi-stars") || "[]").map(curName));
 const starBtn = (n) => `<button class="star ${stars.has(n) ? "on" : ""}" data-star="${esc(n)}" title="Add to pick list">★</button>`;
 const ordinal = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
 const signed = (n) => (n >= 0 ? "+" : "") + fmt(n);
 const tip = $("#tip");
 document.addEventListener("mousemove", (e) => { tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY + 12 + "px"; });
-$("#dl-all").innerHTML = ALL.map((f) => `<option value="${esc(f.name)}">`).join("");
+$("#dl-all").innerHTML = ALL.map((f) => `<option value="${esc(f.name)}">`).join("") + Object.entries(ALIASES).filter(([, n]) => byName[n]).map(([o, n]) => `<option value="${esc(n)}" label="${esc(o)} (old name)">`).join("");
 
 
 /* ───────────────── Match analysis + what to improve (You page) ───────────────── */
@@ -884,8 +889,9 @@ let view = "overview", divSel = null;
 const S = { sort: "score", dir: -1, q: "", filter: "all" };
 const RK = { region: "all", active: "all", ranked: false, q: "", limit: 200 };
 const ago = (t) => { const d = (NOW - t) / DAY; return d < 1 ? "today" : d < 2 ? "1 day" : d < 60 ? Math.floor(d) + " days" : Math.floor(d / 30) + " mo"; };
-const CMP = JSON.parse(localStorage.getItem("scout-compare") || "[]").filter((n) => byName[n]);
+const CMP = JSON.parse(localStorage.getItem("scout-compare") || "[]").map(curName).filter((n) => byName[n]);
 const PRED = JSON.parse(localStorage.getItem("scout-pred") || '{"red":["","",""],"blue":["","",""]}');
+["red", "blue"].forEach((k) => (PRED[k] = (PRED[k] || []).map(curName)));
 const save = () => { localStorage.setItem("scout-compare", JSON.stringify(CMP)); localStorage.setItem("scout-pred", JSON.stringify(PRED)); };
 
 function navHtml() {
@@ -940,7 +946,7 @@ function vRank() {
   if (RK.active !== "all") list = list.filter((f) => f.seen && NOW - f.seen < +RK.active * DAY);
   if (RK.ranked) list = list.filter((f) => f.rating != null);
   const q = RK.q.trim().toLowerCase();
-  if (q) list = list.filter((f) => f.name.toLowerCase().includes(q) || String(f.team || "").includes(q));
+  if (q) list = list.filter((f) => f.name.toLowerCase().includes(q) || String(f.team || "").includes(q) || oldNames(f.name).some((o) => o.toLowerCase().includes(q)));
   const m = meF();
   const podium = ALL.slice(0, 3);
   const medal = ["🥇", "🥈", "🥉"];
@@ -1189,7 +1195,7 @@ function teamPower(limit) {
 // checkbox for drivers who've been taken (saved per division in this browser).
 let SELTAB = localStorage.getItem("scout-seltab") || "avail", SHOWGONE = false;
 const goneKey = (id) => "scout-gone:" + id, seatKey = (id) => "scout-seat:" + id;
-const goneSet = (id) => new Set(JSON.parse(localStorage.getItem(goneKey(id)) || "[]"));
+const goneSet = (id) => new Set(JSON.parse(localStorage.getItem(goneKey(id)) || "[]").map(curName));
 function selectionBoard(d, real, title) {
   const src = d.src || {}, sel = src.sel, key = src.id || EV.id + ":" + d.name, nA = EV.alliancesN || 8;
   const taken = new Map(); real.forEach((a) => [a.captain, ...a.picks].forEach((n) => taken.set(n, a.n)));
@@ -1267,7 +1273,7 @@ function vGroups() {
 function vDrivers() {
   let list = field;
   const q = S.q.trim().toLowerCase();
-  if (q) list = list.filter((f) => f.name.toLowerCase().includes(q) || String(f.team || "").includes(q) || String(f.region || "").toLowerCase().includes(q));
+  if (q) list = list.filter((f) => f.name.toLowerCase().includes(q) || String(f.team || "").includes(q) || String(f.region || "").toLowerCase().includes(q) || oldNames(f.name).some((o) => o.toLowerCase().includes(q)));
   if (S.filter === "vets") list = list.filter((f) => f.eventsN > 0);
   if (S.filter === "rookies") list = list.filter((f) => !f.eventsN);
   if (S.filter === "elite") list = list.filter((f) => f.score >= 66);
@@ -1372,7 +1378,7 @@ function vCompare() {
 }
 
 /* ───────────────── Alliance builder ───────────────── */
-const BLD = (() => { try { const b = JSON.parse(localStorage.getItem("scout-builder")); if (b?.als?.length) return b; } catch {} return { als: [["", "", ""], ["", "", ""]], pool: "event" }; })();
+const BLD = (() => { try { const b = JSON.parse(localStorage.getItem("scout-builder")); if (b?.als?.length) { b.als = b.als.map((a) => a.map(curName)); return b; } } catch {} return { als: [["", "", ""], ["", "", ""]], pool: "event" }; })();
 const saveB = () => localStorage.setItem("scout-builder", JSON.stringify(BLD));
 const AL_NAMES = ["A", "B", "C", "D"], AL_COL = ["var(--acc)", "var(--blue)", "var(--good)", "var(--gold)"];
 function bldAdd(n) { let a = BLD.als.findIndex((al) => !al.includes(n) && al.some((x) => !byName[x])); if (BLD.als.some((al) => al.includes(n))) return; if (a < 0) { if (BLD.als.length >= 4) return; BLD.als.push(["", "", ""]); a = BLD.als.length - 1; } const al = BLD.als[a]; al[al.findIndex((x) => !byName[x])] = n; saveB(); }
@@ -1615,7 +1621,7 @@ function vMethod() {
 
 /* ───────────────── 7. Driver drawer ───────────────── */
 function openDriver(n) {
-  const f = byName[n]; if (!f) return;
+  const f = byName[curName(n)]; if (!f) return;
   const p = f.p, H = f.H;
   const [tn, tc] = tierOf(f.score);
   const C = 2 * Math.PI * 42, col = { "t-elite": "#ff9a3c", "t-strong": "#3ddc97", "t-solid": "#5aa9ff", "t-dev": "#a78bfa", "t-low": "#6b7387" }[tc];
@@ -1625,7 +1631,7 @@ function openDriver(n) {
   const dr = $("#drawer");
   dr.innerHTML = `<div class="dh"><button class="x" id="dx">×</button>
     <div class="dtop"><div class="ring"><svg width="96" height="96"><circle cx="48" cy="48" r="42" stroke="#242a38" stroke-width="8" fill="none"/><circle cx="48" cy="48" r="42" stroke="${col}" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="${(C * f.score) / 100} ${C}"/></svg><div class="n"><div>${f.score}<small>scout</small></div></div></div>
-    <div><h2>${esc(f.name)} ${teamTag(f.team)} ${starBtn(f.name)}</h2>
+    <div><h2>${esc(f.name)} ${teamTag(f.team)} ${starBtn(f.name)}</h2>${oldNames(f.name).length ? `<div class="mute" style="font-size:12.5px;margin:-2px 0 4px">Formerly ${oldNames(f.name).map(esc).join(", ")}</div>` : ""}
       <div class="meta"><span class="sc ${tc}" style="height:22px;font-size:11px">${tn.toUpperCase()}</span>${inField ? `<span class="chip">#${f.fieldRank} of ${field.length} in this event</span>` : ""}<span class="chip">#${f.globalRank} of ${ALL.length} on frsim</span>${f.division ? `<span class="chip acc">${esc(titleCase(f.division))} division</span>` : ""}${f.entTeam && EV?.style === "bracket" ? `<span class="chip acc">${esc(f.entTeam.name)}</span>` : ""}${p.region ? `<span class="chip">${esc(p.region)}</span>` : ""}${p.title ? `<span class="chip gold">${esc(p.title)}</span>` : ""}<span class="chip">Data ${confBars(f.conf)}</span></div>
       <div class="meta">${rankBadge(f.r3, "3v3")}${rankBadge(f.r2, "2v2")}${rankBadge(f.r1, "1v1")}</div>
       <div class="meta">${f.name !== ME ? `<button class="btn sm" data-mesetname="${esc(f.name)}">This is me</button>` : '<span class="youtag" style="margin:0">YOU</span>'}<button class="btn sm" data-cmpadd="${esc(f.name)}">${CMP.includes(f.name) ? "✓ In compare" : "+ Compare"}</button><button class="btn sm" data-bldadd="${esc(f.name)}">+ Alliance builder</button><button class="btn sm" data-predadd="red:${esc(f.name)}">+ Red in predictor</button><button class="btn sm" data-predadd="blue:${esc(f.name)}">+ Blue in predictor</button></div></div></div></div>
@@ -1689,15 +1695,15 @@ function after() {
   const rsc = document.querySelector("[data-robscope]"); if (rsc) rsc.onchange = () => { ROBSCOPE = rsc.value; localStorage.setItem("scout-robscope", ROBSCOPE); render(); };
   const ral = document.querySelector("[data-roballowed]"); if (ral) ral.onchange = () => { ROBALLOWED = ral.checked; render(); };
   const dp = $("#divpick"); if (dp) dp.onchange = () => { setDiv(dp.value); render(); };
-  const ca = $("#cmpadd"); if (ca) ca.onchange = () => { const n = ca.value.trim(); if (byName[n] && !CMP.includes(n) && CMP.length < 4) { CMP.push(n); save(); render(); $("#cmpadd")?.focus(); } };
-  document.querySelectorAll("[data-bslot]").forEach((inp) => (inp.onchange = () => { const [a, i] = inp.dataset.bslot.split(":").map(Number), v = inp.value.trim(); if (v && !byName[v]) return; BLD.als.forEach((al) => al.forEach((x, k) => x === v && (al[k] = ""))); BLD.als[a][i] = v; saveB(); render(); }));
+  const ca = $("#cmpadd"); if (ca) ca.onchange = () => { const n = curName(ca.value.trim()); if (byName[n] && !CMP.includes(n) && CMP.length < 4) { CMP.push(n); save(); render(); $("#cmpadd")?.focus(); } };
+  document.querySelectorAll("[data-bslot]").forEach((inp) => (inp.onchange = () => { const [a, i] = inp.dataset.bslot.split(":").map(Number), v = curName(inp.value.trim()); if (v && !byName[v]) return; BLD.als.forEach((al) => al.forEach((x, k) => x === v && (al[k] = ""))); BLD.als[a][i] = v; saveB(); render(); }));
   const bp = document.querySelector("[data-bpool]"); if (bp) bp.onchange = () => { BLD.pool = bp.value; saveB(); render(); };
   const cpp = document.querySelector("[data-cmppair]"); if (cpp) cpp.onchange = () => { CMPPAIR = cpp.value; render(); };
   const cpk = document.querySelector("[data-cmpkind]"); if (cpk) cpk.onchange = () => { CMPKIND = cpk.value; render(); };
-  document.querySelectorAll("[data-slot]").forEach((inp) => (inp.onchange = () => { const [k, i] = inp.dataset.slot.split(":"); PRED[k][+i] = inp.value.trim(); save(); render(); }));
+  document.querySelectorAll("[data-slot]").forEach((inp) => (inp.onchange = () => { const [k, i] = inp.dataset.slot.split(":"); PRED[k][+i] = curName(inp.value.trim()); save(); render(); }));
   document.querySelectorAll("[data-teamfill]").forEach((sel) => (sel.onchange = () => { const t = EV.entrants.find((x) => x.id === sel.value); if (t) { PRED[sel.dataset.teamfill] = [...t.members.slice(0, 3), "", "", ""].slice(0, 3); save(); render(); } }));
 }
-function setMe(n) { ME = n; n ? localStorage.setItem("scout-me", n) : localStorage.removeItem("scout-me"); closeDriver(); render(); }
+function setMe(n) { ME = n = curName(n); n ? localStorage.setItem("scout-me", n) : localStorage.removeItem("scout-me"); closeDriver(); render(); }
 function predAdd(k, n) { const arr = PRED[k]; if (arr.includes(n)) return; const i = arr.findIndex((x) => !byName[x]); arr[i >= 0 ? i : 2] = n; save(); }
 document.addEventListener("click", (e) => {
   const t = (s) => e.target.closest(s);

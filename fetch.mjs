@@ -176,6 +176,19 @@ history.forEach((h) => { h.rankings.forEach((r) => !r.bot && seeds.add(r.name));
 events.forEach((e) => { e.entrants.forEach((t) => t.members.forEach((m) => seeds.add(m))); e.divisions.forEach((d) => d.drivers.forEach((n) => seeds.add(n))); });
 
 const profCache = readJSON("profiles.json", {});
+// A profile saved under a name the player has since dropped becomes a link to their current profile;
+// its matches move over. Runs again before writing data.js, once fresh profiles have told us about more renames.
+function migrateRenames() {
+  const moveTo = (k, to) => {
+    const c = profCache[k];
+    if (!profCache[to]) profCache[to] = { ...c };
+    else profCache[to] = { ...profCache[to], recent: [...(profCache[to].recent || []), ...(c.recent || []).filter((m) => !(profCache[to].recent || []).some((x) => x[0] === m[0]))] };
+    profCache[k] = { _t: c._t, v: 3, alias: to };
+  };
+  for (const [k, c] of Object.entries(profCache)) if (c && !c.missing && !c.alias && c.name && c.name !== k) moveTo(k, c.name);
+  for (const [k, c] of Object.entries(profCache)) for (const [o, u] of c?.was || []) { const oc = profCache[o]; if (oc && !oc.missing && !oc.alias && o !== k && (oc._t || 0) < u) moveTo(o, k); }
+}
+migrateRenames();
 const stale = (n) => (LIVE && !hot.has(n) ? false : FRESH) || !profCache[n] || profCache[n].v !== 3 || now - profCache[n]._t > (hot.has(n) ? HOT_AGE * HOUR : 3 * DAY);
 const neighbours = (p) => (p?.v >= 2 ? p.recent || [] : []).flatMap((m) => [...(m[4] || []), ...(m[5] || [])]);
 const seen = new Set(), queue = [];
@@ -191,6 +204,13 @@ async function load(n) {
   if (r === undefined) { failed++; return; } // couldn't reach it: try again next run, don't cache
   const p = r?.profile;
   if (!p) { profCache[n] = { _t: now, v: 3, missing: true }; return; }
+  // Looking up an old name returns the renamed player's profile: remember the link, keep their data under the new name.
+  if (p.name && p.name !== n) {
+    const old = profCache[n]?.recent || [];
+    profCache[n] = { _t: now, v: 3, alias: p.name };
+    n = p.name;
+    if (old.length) profCache[n] = { ...(profCache[n] || {}), recent: [...(profCache[n]?.recent || []), ...old] };
+  }
   const rr = p.rebuiltRanked?.modes || {};
   const mode = (m) => m && {
     rank: m.rank, rating: m.rating, peakRank: m.peakRank, peakRating: m.peakRating,
@@ -203,7 +223,7 @@ async function load(n) {
   const keep = new Map((profCache[n]?.recent || []).map((m) => [m[0], m]));
   fresh.forEach((m) => keep.set(m[0], m));
   profCache[n] = {
-    _t: now, v: 3, name: p.name, region: p.region, frcTeam: p.frcTeam, created: p.created, lastOnline: p.lastOnline,
+    _t: now, v: 3, name: p.name, was: (p.was || []).filter((w) => w?.name).map((w) => [w.name, w.until || now]), region: p.region, frcTeam: p.frcTeam, created: p.created, lastOnline: p.lastOnline,
     title: p.rebuiltTitle || null,
     ranked: { "1v1": mode(rr["1v1"]), "2v2": mode(rr["2v2"]), "3v3": mode(rr["3v3"]) },
     events: p.events || null,
@@ -232,14 +252,52 @@ await Promise.all(Array.from({ length: 3 }, async () => {
 }));
 writeJSON("profiles.json", profCache);
 if (failed) console.log(`  ${failed} profiles couldn't be fetched this time; they'll be retried next run`);
+// ── Renames: frsim lists each player's old names and when they stopped using them. Every name in the data is
+// changed to the player's current name, using whoever had that name at the time (names can be reused later). ──
+migrateRenames();
+const ALIAS = new Map(); // old name -> [[until, current name]] oldest first
+const addAlias = (old, until, to) => { if (!old || old === to) return; const l = ALIAS.get(old) || []; if (!l.some((x) => x[1] === to)) l.push([until, to]); else l.forEach((x) => x[1] === to && (x[0] = Math.max(x[0], until))); ALIAS.set(old, l.sort((a, b) => a[0] - b[0])); };
+const current = (k) => { for (let i = 0; i < 10; i++) { const c = profCache[k]; const to = c?.alias || (c?.name && c.name !== k ? c.name : null); if (!to) return k; k = to; } return k; };
+for (const [k, c] of Object.entries(profCache)) {
+  if (!c || c.missing) continue;
+  if (c.alias || (c.name && c.name !== k)) addAlias(k, c._t || now, current(k)); // looked up by an old name
+  else (c.was || []).forEach(([o, u]) => addAlias(o, u, k));
+}
+const canon = (n, at) => { const l = typeof n === "string" && ALIAS.get(n); if (!l) return n; for (const [u, to] of l) if ((at ?? 0) < u) return to; return n; };
+const latest = (n) => (ALIAS.has(n) && !(profCache[n]?.name === n) ? ALIAS.get(n).at(-1)[1] : n);
+const cArr = (a, at) => (Array.isArray(a) ? a.map((x) => canon(x, at)) : a);
+const canonQual = (q, at) => ({ ...q, red: cArr(q.red, q.at || at), blue: cArr(q.blue, q.at || at), absent: cArr(q.absent, q.at || at) });
+const canonDiv = (d, at) => ({
+  ...d, drivers: cArr(d.drivers, at), rankings: (d.rankings || []).map((r) => ({ ...r, name: canon(r.name, at) })), ...(Array.isArray(d.quals) ? { quals: d.quals.map((q) => canonQual(q, at)) } : {}), ...(d.qualMatches ? { qualMatches: d.qualMatches.map((q) => canonQual(q, at)) } : {}),
+  alliances: (d.alliances || []).map((a) => ({ ...a, captain: canon(a.captain, at), picks: cArr(a.picks, at) })),
+  teams: (d.teams || []).map((t) => ({ ...t, captain: canon(t.captain, at), members: cArr(t.members, at), bench: canon(t.bench, at) })),
+  ...(d.entrants ? { entrants: d.entrants.map((t) => ({ ...t, captain: canon(t.captain, at), members: cArr(t.members, at), bench: canon(t.bench, at) })) } : {}),
+  ...(d.sel ? { sel: { ...d.sel, declined: cArr(d.sel.declined, at), turn: canon(d.sel.turn, at), pending: canon(d.sel.pending, at) } } : {}),
+});
 const profiles = {};
 // data.js keeps the newest 60 matches per driver (150 for drivers in current events and pinned ones) to stay small.
-for (const n of seen) if (profCache[n] && !profCache[n].missing) { const { _t, v, ...rest } = profCache[n]; profiles[n] = { ...rest, recent: (rest.recent || []).slice(0, hot.has(n) ? 150 : 60) }; }
+const outNames = new Set([...seen].map(current));
+for (const n of outNames) {
+  const c = profCache[n];
+  if (!c || c.missing || c.alias || (c.name && c.name !== n)) continue;
+  const { _t, v, ...rest } = c;
+  // Matches cached under an old name (before we knew about the rename) belong to this player too.
+  const keep = new Map((rest.recent || []).map((m) => [m[0], m]));
+  for (const [k, o] of Object.entries(profCache)) if (k !== n && o && !o.missing && current(k) === n) (o.recent || []).forEach((m) => !keep.has(m[0]) && keep.set(m[0], m));
+  const isHot = hot.has(n) || (rest.was || []).some(([o]) => hot.has(o));
+  const recent = [...keep.values()].sort((a, b) => b[0] - a[0]).slice(0, isHot ? 150 : 60).map((m) => { const r = [...m]; r[4] = cArr(m[4], m[0]); r[5] = cArr(m[5], m[0]); return r; });
+  profiles[n] = { ...rest, recent };
+}
+const aliases = {};
+for (const old of ALIAS.keys()) if (!profiles[old]) aliases[old] = latest(old);
+console.log(`Renames: ${ALIAS.size} old names linked to ${new Set(Object.values(aliases)).size} current players`);
 
 const data = {
-  fetchedAt: now, pinned: [...pinned],
+  fetchedAt: now, pinned: [...pinned].map(latest), aliases,
   catalog: reb.map((e) => ({ id: e.id, name: e.name, style: e.style, official: e.official, status: e.status, startsAt: e.startsAt, teams: e.teams, size: e.size })),
-  events, history, profiles,
+  events: events.map((e) => ({ ...canonDiv(e, e.startsAt || now), divisions: e.divisions.map((d) => canonDiv(d, e.startsAt || now)) })),
+  history: history.map((h) => canonDiv(h, h.date || now)),
+  profiles,
 };
 writeFileSync(join(HERE, "data.js"), "window.SCOUT_DATA=" + JSON.stringify(data) + ";\n");
 // The site polls this small file to know when new data is out.
