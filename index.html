@@ -845,7 +845,7 @@ const save = () => { localStorage.setItem("scout-compare", JSON.stringify(CMP));
 
 function navHtml() {
   const g = groupTab();
-  const items = [["rankings", "Rankings"], ["me", "You"], ["events", "Events"], ["overview", "Overview"], ...(g ? [["groups", g]] : []), ["drivers", "Drivers"], ["compare", "Compare"], ["predict", "Predict"], ["robots", "Robots"], ...(g ? [] : [["picks", "Pick list"]]), ["method", "Method"]];
+  const items = [["rankings", "Rankings"], ["me", "You"], ["events", "Events"], ["overview", "Overview"], ...(g ? [["groups", g]] : []), ["drivers", "Drivers"], ["compare", "Compare"], ["builder", "Alliance builder"], ["predict", "Predict"], ["robots", "Robots"], ...(g ? [] : [["picks", "Pick list"]]), ["method", "Method"]];
   if (view === "groups" && !g) view = "overview";
   return items.map(([k, l]) => `<button data-v="${k}" class="${view === k ? "on" : ""}">${l}</button>`).join("");
 }
@@ -856,7 +856,7 @@ function render() {
   $("#mebtn").innerHTML = m ? `<span class="av">${esc(m.name.charAt(0).toUpperCase())}</span>${esc(m.name)} <span class="mono dim">#${m.globalRank}</span>` : `<span class="av">?</span>Which driver are you?`;
   const noHero = view === "rankings" || view === "me" || view === "robots";
   if (view === "picks" && groupTab()) view = "groups";
-  $("#app").innerHTML = (noHero ? "" : hero()) + ({ rankings: vRank, me: vMe, events: vEvents, overview: vOverview, groups: vGroups, drivers: vDrivers, compare: vCompare, predict: vPredict, picks: vPicks, robots: vRobots, method: vMethod }[view])();
+  $("#app").innerHTML = (noHero ? "" : hero()) + ({ rankings: vRank, me: vMe, events: vEvents, overview: vOverview, groups: vGroups, drivers: vDrivers, compare: vCompare, builder: vBuilder, predict: vPredict, picks: vPicks, robots: vRobots, method: vMethod }[view])();
   after();
 }
 
@@ -1234,48 +1234,138 @@ function vDrivers() {
   ${driverTable(list, { division: !DIV && field.some((f) => f.division), live: field.some((f) => f.live) })}</section>`;
 }
 
+// Every match two (or more) drivers were both in, from events and their frsim histories, with robots where known.
+const BOTS_BY_PLAYERS = (() => {
+  const m = new Map();
+  for (const x of RM) { const k = [x.owner, ...x.mates, ...x.foes].sort().join(","); (m.get(k) || m.set(k, []).get(k)).push(x); }
+  return m;
+})();
+const botsFor = (mt) => { const out = new Map(); for (const x of BOTS_BY_PLAYERS.get([...mt.red, ...mt.blue].sort().join(",")) || []) if (Math.abs(x.at - mt.t) < 15 * 60e3) out.set(x.owner, x.team); return out; };
+const kindLabel = { event: "Event", comm: "Community event", ranked: "Ranked", casual: "Casual" };
+function sharedMatches(names) {
+  const set = new Set(names);
+  return ALLM.filter((m) => { let c = 0; for (const n of m.red) if (set.has(n)) c++; for (const n of m.blue) if (set.has(n)) c++; return c >= 2; }).sort((a, b) => b.t - a.t);
+}
+function pairStats(a, b, ms) {
+  const s = { vs: { aw: 0, bw: 0, t: 0, aPts: 0, bPts: 0, n: 0 }, tog: { w: 0, l: 0, t: 0, pts: 0, n: 0 } };
+  for (const m of ms) {
+    const aR = m.red.includes(a), aB = m.blue.includes(a), bR = m.red.includes(b), bB = m.blue.includes(b);
+    if (!(aR || aB) || !(bR || bB)) continue;
+    const per = (side) => (side === "red" ? m.rs / m.red.length : m.bs / m.blue.length);
+    if (aR === bR) { const sd = aR ? "red" : "blue", won = sd === "red" ? m.rs > m.bs : m.bs > m.rs; s.tog.n++; s.tog.pts += per(sd); m.rs === m.bs ? s.tog.t++ : won ? s.tog.w++ : s.tog.l++; }
+    else { const sa = aR ? "red" : "blue", sb = aR ? "blue" : "red"; s.vs.n++; s.vs.aPts += per(sa); s.vs.bPts += per(sb); m.rs === m.bs ? s.vs.t++ : (sa === "red") === m.rs > m.bs ? s.vs.aw++ : s.vs.bw++; }
+  }
+  return s;
+}
+const mainRobot = (n) => { const c = new Map(); RM.filter((x) => x.owner === n).slice(0, 30).forEach((x) => c.set(x.team, (c.get(x.team) || 0) + 1)); const t = [...c.entries()].sort((a, b) => b[1] - a[1])[0]; return t ? t[0] : null; };
+let CMPPAIR = "", CMPKIND = "all", CMPMORE = false;
 function vCompare() {
   const fs = CMP.map((n) => byName[n]);
+  const mr = new Map(fs.map((f) => [f.name, D.profiles[f.name] ? myRobots(f.name)?.[0] : null]));
   const rows = [
     ["Scout score", (f) => f.score, (f) => scChip(f.score)],
     ["Rank on frsim", (f) => -f.globalRank, (f) => "#" + f.globalRank],
     ["Expected pts (xPts)", (f) => f.xpts, (f) => fmt(f.xpts)],
+    ["Elo (opponent-adjusted)", (f) => f.elo ?? -1, (f) => (f.elo != null ? fmt(Math.round(f.elo)) + ` <span class="dim">(${f.eloN})</span>` : "—")],
+    ["Match rating (+/-)", (f) => f.opr ?? -99, (f) => (f.opr != null ? signed(Math.round(f.opr)) + ` <span class="dim">(${f.oprN})</span>` : "—")],
+    ["Tournament results", (f) => f.results ?? -1, (f) => (f.results != null ? "p" + Math.round(f.pc.results * 100) : "—")],
     ["Own pts / event match", (f) => f.own ?? -1, (f) => (f.own != null ? fmt(f.own) + ` <span class="dim">(${f.ownN})</span>` : "—")],
-    ["Match rating", (f) => f.opr ?? -1, (f) => (f.opr != null ? fmt(f.opr) + ` <span class="dim">(${f.oprN})</span>` : "—")],
     ["3v3 ranked", (f) => (f.r3?.placed ? f.r3.rating : -1), (f) => (f.r3?.placed ? rankBadge(f.r3) : "—")],
     ["2v2 ranked", (f) => (f.r2?.placed ? f.r2.rating : -1), (f) => (f.r2?.placed ? rankBadge(f.r2) : "—")],
     ["1v1 ranked", (f) => (f.r1?.placed ? f.r1.rating : -1), (f) => (f.r1?.placed ? rankBadge(f.r1) : "—")],
     ["3v3 trend (20 g)", (f) => f.trend ?? -999, (f) => trendTag(f.trend)],
+    ["Main robot lately", () => 0, (f) => { const t = mainRobot(f.name); return t ? `<b>${t}</b> <span class="dim">${esc(robotName(t).slice(0, 14))}</span>` : "—"; }],
+    ["Best robot for them", (f) => mr.get(f.name)?.exp ?? -9, (f) => { const m = mr.get(f.name); return m ? `<b>${m.r.team}</b> <span class="dim">${pp(m.exp)}</span>` : "—"; }],
     ["Official events", (f) => f.eventsN, (f) => f.eventsN],
     ["Community events", (f) => f.cEventsN, (f) => f.cEventsN],
     ["Experience", (f) => f.exp, (f) => `${fmt(f.games)} games · ${fmt(f.hours)} h`],
     ["Every match W-L", (f) => f.recordAll[0] / Math.max(1, f.recordAll[0] + f.recordAll[1]), (f) => `${fmt(f.recordAll[0])}-${fmt(f.recordAll[1])}`],
-    ["Recent form", (f) => f.form ?? -1, (f) => (f.form != null ? "p" + Math.round(f.pc.form * 100) : "—")],
     ["Best qual finish", (f) => (f.bestRank ? -f.bestRank.rank / f.bestRank.of : -9), (f) => (f.bestRank ? `#${f.bestRank.rank}<span class="dim">/${f.bestRank.of}</span>` : "—")],
     ["Event titles", (f) => f.wins * 10 + f.fins, (f) => (f.wins || f.fins ? `${f.wins ? "🏆×" + f.wins : ""} ${f.fins ? "🥈×" + f.fins : ""}` : "—")],
     ["Qual record", (f) => f.recordQ[0] / Math.max(1, f.recordQ[0] + f.recordQ[1]), (f) => (f.recordQ[0] + f.recordQ[1] ? f.recordQ.join("-") : "—")],
     ["Playoff record", (f) => f.recordP[0] / Math.max(1, f.recordP[0] + f.recordP[1]), (f) => (f.recordP[0] + f.recordP[1] ? f.recordP.join("-") : "—")],
-    ["Win rate", (f) => f.winRate, (f) => pct(f.winRate)],
     ["Data", (f) => f.conf, (f) => confBars(f.conf)],
   ];
-  const h2h = [];
-  for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) {
-    const a = fs[i], b = fs[j];
-    const vs = a.H.quals.filter((m) => m.opps.includes(b.name)), wt = a.H.quals.filter((m) => m.partners.includes(b.name));
-    const pv = a.H.playoffs.filter((m) => m.oppM?.includes(b.name));
-    const rv = (a.p.recent || []).filter((m) => m.foes.includes(b.name)), rw = (a.p.recent || []).filter((m) => m.mates.includes(b.name));
-    const rec = (l) => `${l.filter((m) => m.res === "W").length}-${l.filter((m) => m.res === "L").length}`;
-    const rrec = (l) => `${l.filter((m) => m.s > m.a).length}-${l.filter((m) => m.s < m.a).length}`;
-    h2h.push(`<tr><td><b>${esc(a.name)}</b> <span class="dim">vs</span> <b>${esc(b.name)}</b></td><td class="num mono">${vs.length ? rec(vs) : "—"}</td><td class="num mono">${pv.length ? rec(pv) : "—"}</td><td class="num mono">${rv.length ? rrec(rv) : "—"}</td><td class="num mono">${wt.length ? rec(wt) : "—"}</td><td class="num mono">${rw.length ? rrec(rw) : "—"}</td><td class="num mono">${pct(winProb([a.name], [b.name]))}</td></tr>`);
-  }
+  // Score breakdown, side by side
+  const L = { own: "Event scoring", rating: "Ranked rating", opr: "Match rating", results: "Tournament results", exp: "Experience", elo: "Elo" };
+  const comp = fs.length > 1 ? `<div class="card" style="margin-top:14px"><h3>Where each score comes from <span class="sp">percentile vs every driver</span></h3>
+    ${Object.keys(W).filter((k) => W[k]).map((k) => `<div style="display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;margin:8px 0"><div class="mute" style="font-size:12.5px">${L[k] || k} <span class="dim">${Math.round(W[k] * 100)}%</span></div><div>${fs.map((f, i) => `<div style="display:flex;align-items:center;gap:8px;margin:2px 0"><span class="dim" style="width:110px;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</span><div class="bar" style="flex:1"><i style="width:${Math.max(3, f.pc[k] * 100)}%;background:${["var(--acc)", "var(--blue)", "var(--good)", "var(--gold)"][i]}"></i></div><span class="mono" style="width:34px;text-align:right;font-size:12px">p${Math.round(f.pc[k] * 100)}</span></div>`).join("")}</div></div>`).join("")}</div>` : "";
+  // Head to head + every shared match
+  const pairs = []; for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) pairs.push([fs[i].name, fs[j].name]);
+  const allShared = fs.length > 1 ? sharedMatches(CMP) : [];
+  const h2h = pairs.map(([a, b]) => {
+    const s = pairStats(a, b, allShared), v = s.vs, tg = s.tog;
+    return `<tr><td><b>${esc(a)}</b> <span class="dim">vs</span> <b>${esc(b)}</b></td><td class="num mono">${v.n ? `${v.aw}-${v.bw}${v.t ? "-" + v.t : ""}` : "—"}</td><td class="num mono">${v.n ? `${fmt(v.aPts / v.n)} – ${fmt(v.bPts / v.n)}` : "—"}</td><td class="num mono">${tg.n ? `${tg.w}-${tg.l}` : "—"}</td><td class="num mono">${tg.n ? fmt(tg.pts / tg.n) : "—"}</td><td class="num mono">${pct(winProb([a], [b]))}</td><td class="num mono">${pct(winProb([a, b], ALL.slice(Math.floor(ALL.length * 0.1), Math.floor(ALL.length * 0.1) + 2).map((f) => f.name)))}</td></tr>`;
+  });
+  const pairKey = pairs.some(([a, b]) => a + "|" + b === CMPPAIR) ? CMPPAIR : "";
+  const kinds = ["all", "event", "comm", "ranked", "casual"];
+  let list = allShared;
+  if (pairKey) { const [a, b] = pairKey.split("|"); list = list.filter((m) => [...m.red, ...m.blue].includes(a) && [...m.red, ...m.blue].includes(b)); }
+  if (CMPKIND !== "all") list = list.filter((m) => m.kind === CMPKIND);
+  const set = new Set(CMP), showN = CMPMORE ? 400 : 40;
+  const side = (ns, bots) => ns.map((n) => `<span class="${set.has(n) ? "" : "dim"}" data-p="${esc(n)}" style="cursor:pointer;${set.has(n) ? "font-weight:700;color:var(--text)" : ""}">${esc(n)}</span>${bots.get(n) ? ` <span class="mono dim" style="font-size:11px">${bots.get(n)}</span>` : ""}`).join(", ");
+  const mrows = list.slice(0, showN).map((m) => {
+    const bots = botsFor(m), inR = m.red.filter((n) => set.has(n)), inB = m.blue.filter((n) => set.has(n));
+    const rel = inR.length && inB.length ? "vs" : "together", rw0 = m.rs > m.bs ? "red" : m.rs < m.bs ? "blue" : null;
+    return `<tr><td class="mono dim">${new Date(m.t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</td><td>${kindLabel[m.kind] || m.kind}</td><td>${Math.max(m.red.length, m.blue.length)}v${Math.max(m.red.length, m.blue.length)}</td><td><span class="chip ${rel === "vs" ? "" : "acc"}">${rel}</span></td>
+      <td style="white-space:normal">${side(m.red, bots)}</td><td class="num mono"><b style="color:${rw0 === "red" ? "var(--red)" : "var(--mute)"}">${fmt(m.rs)}</b> – <b style="color:${rw0 === "blue" ? "var(--blue)" : "var(--mute)"}">${fmt(m.bs)}</b></td><td style="white-space:normal">${side(m.blue, bots)}</td></tr>`;
+  }).join("");
+  const sel = (attr, cur, opts) => `<select ${attr}>${opts.map(([v, l]) => `<option value="${esc(v)}" ${cur === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+  const matchesSec = fs.length > 1 ? `<section><div class="sec-h"><h2>Every shared match</h2><p>Pulled straight from the match data: every event match and every game in these drivers' frsim histories where at least two of them played, together or against each other. Robot numbers show where the player's own record names it.</p></div>
+    <div class="tools">${pairs.length > 1 ? sel("data-cmppair", pairKey, [["", "All compared drivers"], ...pairs.map(([a, b]) => [a + "|" + b, `${esc(a)} & ${esc(b)}`])]) : ""}${sel("data-cmpkind", CMPKIND, kinds.map((k) => [k, k === "all" ? "Every type" : kindLabel[k]]))}<span class="mute">${fmt(list.length)} match${list.length === 1 ? "" : "es"}</span></div>
+    ${list.length ? `<div class="card" style="overflow:auto"><table class="mini"><thead><tr><th>When</th><th>Type</th><th>Mode</th><th></th><th>Red</th><th class="num">Score</th><th>Blue</th></tr></thead><tbody>${mrows}</tbody></table>${list.length > showN ? `<div style="margin-top:10px"><button class="btn sm" data-cmpmore>Show all ${fmt(list.length)}</button></div>` : ""}</div>` : `<div class="empty"><h4>No shared matches in the data</h4>They haven't played in the same event match, and none of their latest frsim games overlap.</div>`}</section>` : "";
   return `<section><div class="sec-h"><h2>Compare drivers</h2><p>Up to 4 side by side. Green marks the best in each row.</p></div>
   <div class="tools"><div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="cmpadd" list="dl-all" placeholder="Add a driver…" ${CMP.length >= 4 ? "disabled" : ""}></div>
-  ${CMP.length ? `<button class="btn" data-cmpclear>Clear</button>` : ""}<span class="mute">Tip: the Compare button in any driver's panel adds them here.</span></div>
+  ${ME && byName[ME] && !CMP.includes(ME) && CMP.length < 4 ? `<button class="btn" data-cmpme>+ Me</button>` : ""}${CMP.length ? `<button class="btn" data-cmpclear>Clear</button>` : ""}${CMP.length > 1 ? `<button class="btn" data-cmpbuild>Build an alliance from these</button>` : ""}<span class="mute">Tip: the Compare button in any driver's panel adds them here.</span></div>
   ${fs.length ? `<div class="card" style="overflow:auto"><table class="cmptbl"><thead><tr><th></th>${fs.map((f) => `<th class="cmpcol"><div class="nm" data-p="${esc(f.name)}">${esc(f.name)}</div>${teamTag(f.team)} <button class="rm" data-cmprm="${esc(f.name)}">remove</button></th>`).join("")}</tr></thead><tbody>
-    ${rows.map(([l, v, r]) => { const vals = fs.map(v), best = Math.max(...vals); return `<tr><td>${l}</td>${fs.map((f, i) => `<td class="${fs.length > 1 && vals[i] === best && vals.filter((x) => x === best).length === 1 ? "best" : ""}">${r(f)}</td>`).join("")}</tr>`; }).join("")}
-  </tbody></table></div>
-  ${h2h.length ? `<section><div class="sec-h"><h2>Head to head</h2><p>Official event matches, plus each driver's latest 20 frsim games. Win chance is a 1v1 estimate from xPts.</p></div><div class="card"><table class="mini"><thead><tr><th>Pair</th><th class="num">Quals vs</th><th class="num">Playoffs vs</th><th class="num">Recent vs</th><th class="num">Quals together</th><th class="num">Recent together</th><th class="num">1st wins (est.)</th></tr></thead><tbody>${h2h.join("")}</tbody></table></div></section>` : ""}`
+    ${rows.map(([l, v, r]) => { const vals = fs.map(v), best = Math.max(...vals); return `<tr><td>${l}</td>${fs.map((f, i) => `<td class="${fs.length > 1 && l !== "Main robot lately" && vals[i] === best && vals.filter((x) => x === best).length === 1 ? "best" : ""}">${r(f)}</td>`).join("")}</tr>`; }).join("")}
+  </tbody></table></div>${comp}
+  ${h2h.length ? `<section><div class="sec-h"><h2>Head to head</h2><p>From every shared match below. Points are per robot on each one's alliance.</p></div><div class="card" style="overflow:auto"><table class="mini"><thead><tr><th>Pair</th><th class="num">Record vs</th><th class="num">Pts vs (each)</th><th class="num">Record together</th><th class="num">Pts together</th><th class="num" title="Model estimate for a 1v1">1st wins 1v1</th><th class="num" title="Model estimate: the pair as a 2v2 alliance vs two top-10% drivers">Pair vs top-10% duo</th></tr></thead><tbody>${h2h.join("")}</tbody></table></div></section>` : ""}
+  ${matchesSec}`
   : `<div class="empty"><h4>Nobody to compare yet</h4>Type a driver's name above, or open any driver and hit Compare.</div>`}</section>`;
+}
+
+/* ───────────────── Alliance builder ───────────────── */
+const BLD = (() => { try { const b = JSON.parse(localStorage.getItem("scout-builder")); if (b?.als?.length) return b; } catch {} return { als: [["", "", ""], ["", "", ""]], pool: "event" }; })();
+const saveB = () => localStorage.setItem("scout-builder", JSON.stringify(BLD));
+const AL_NAMES = ["A", "B", "C", "D"], AL_COL = ["var(--acc)", "var(--blue)", "var(--good)", "var(--gold)"];
+function bldAdd(n) { let a = BLD.als.findIndex((al) => !al.includes(n) && al.some((x) => !byName[x])); if (BLD.als.some((al) => al.includes(n))) return; if (a < 0) { if (BLD.als.length >= 4) return; BLD.als.push(["", "", ""]); a = BLD.als.length - 1; } const al = BLD.als[a]; al[al.findIndex((x) => !byName[x])] = n; saveB(); }
+function chemistry(names) {
+  if (names.length < 2) return null;
+  const set = new Set(names); let w = 0, l = 0, n = 0;
+  for (const m of ALLM) for (const [sd, won] of [[m.red, m.rs > m.bs], [m.blue, m.bs > m.rs]]) { let c = 0; for (const x of sd) if (set.has(x)) c++; if (c >= 2) { n++; if (m.rs !== m.bs) won ? w++ : l++; } }
+  return { n, w, l };
+}
+function vBuilder() {
+  const pool = (BLD.pool === "event" && EV ? field : BLD.pool === "stars" ? ALL.filter((f) => stars.has(f.name)) : ALL).filter(Boolean);
+  const used = new Set(BLD.als.flat().filter((n) => byName[n]));
+  const avail = pool.filter((f) => !used.has(f.name)).sort((a, b) => strength(b) - strength(a));
+  // Benchmarks from the pool: the best possible alliance, and a typical one (drivers around the 25th best, like a mid alliance pick)
+  const bestAl = [...pool].sort((a, b) => strength(b) - strength(a)).slice(0, 3).map((f) => f.name);
+  const midI = Math.min(pool.length - 3, Math.max(0, Math.round(pool.length * 0.25)));
+  const midAl = [...pool].sort((a, b) => strength(b) - strength(a)).slice(midI, midI + 3).map((f) => f.name);
+  const full = BLD.als.map((al) => al.filter((n) => byName[n]));
+  const card = (al, ai) => {
+    const ns = full[ai], chem = chemistry(ns);
+    const open = al.findIndex((x) => !byName[x]);
+    const sugg = open >= 0 ? avail.slice(0, 6).map((f) => { const c = ns.length ? chemistry([...ns, f.name]) : null; return `<button class="btn sm" data-bfill="${ai}:${esc(f.name)}" style="display:flex;justify-content:space-between;gap:8px;width:100%;margin:3px 0"><span>${esc(f.name)}</span><span>${scChip(f.score)} <span class="mono dim">${fmt(f.xpts)}</span>${c && c.n ? ` <span class="dim">· ${c.w}-${c.l} with</span>` : ""}</span></button>`; }).join("") : "";
+    return `<div class="side" style="border-top:3px solid ${AL_COL[ai]}"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Alliance ${AL_NAMES[ai]}</h3>${BLD.als.length > 1 ? `<button class="rm" data-brm="${ai}">remove</button>` : ""}</div>
+      ${al.map((n, i) => { const f = byName[n]; return `<div class="slot"><input class="pickin" list="dl-all" data-bslot="${ai}:${i}" value="${esc(n)}" placeholder="Driver ${i + 1}">${f ? `<span class="x" title="xPts">${fmt(f.xpts)}</span>${scChip(f.score)}` : `<span class="x dim">—</span>`}</div>`; }).join("")}
+      ${ns.length ? `<div class="mute" style="font-size:12.5px;margin-top:10px;line-height:1.7">Expected <b class="mono" style="color:var(--text)">${fmt(allyPts(ns))}</b> pts per match · avg score <b>${Math.round(mean(ns.map((n) => byName[n].score)))}</b><br>
+        vs the best possible alliance here: <b class="mono">${pct(winProb(ns, bestAl))}</b> · vs a typical alliance: <b class="mono">${pct(winProb(ns, midAl))}</b><br>
+        ${chem ? (chem.n ? `Played together ${chem.n}× (${chem.w}-${chem.l})` : "Never played together in the data") : ""}</div>` : ""}
+      ${sugg ? `<div class="sub" style="margin-top:12px">Best to add <span class="dim" style="font-weight:400">from ${BLD.pool === "event" && EV ? "this event" : BLD.pool === "stars" ? "your pick list" : "every driver"}</span></div>${sugg}` : ""}</div>`;
+  };
+  const ready = full.map((ns, i) => [i, ns]).filter(([, ns]) => ns.length);
+  const matrix = ready.length > 1 ? `<div class="card" style="margin-top:16px;overflow:auto"><h3>Head to head <span class="sp">chance the row alliance beats the column</span></h3><table class="mini"><thead><tr><th></th>${ready.map(([i]) => `<th class="num" style="color:${AL_COL[i]}">${AL_NAMES[i]}</th>`).join("")}<th class="num">Expected pts</th></tr></thead><tbody>
+    ${ready.map(([i, a]) => `<tr><td><b style="color:${AL_COL[i]}">Alliance ${AL_NAMES[i]}</b> <span class="dim">${a.map(esc).join(", ")}</span></td>${ready.map(([j, b]) => (i === j ? '<td class="num dim">·</td>' : `<td class="num mono" style="color:${winProb(a, b) >= 0.5 ? "var(--good)" : "var(--red)"}">${pct(winProb(a, b))}</td>`)).join("")}<td class="num mono">${fmt(allyPts(a))}</td></tr>`).join("")}</tbody></table>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">${ready.length >= 2 ? `<button class="btn sm" data-bpred>Open A vs B in the predictor</button>` : ""}</div></div>` : "";
+  const sel = `<select data-bpool>${[["event", EV ? `Drivers in ${esc(titleCase(EV.name))}${DIV ? " · " + esc(titleCase(DIV)) : ""}` : "This event (pick one on Events)"], ["all", "Every driver on frsim"], ["stars", `Your pick list (${stars.size})`]].map(([v, l]) => `<option value="${v}" ${BLD.pool === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+  return `<section><div class="sec-h"><h2>Alliance builder</h2><p>Put together up to 4 alliances and see how they'd stack up: expected points, win chance against each other, against the best possible alliance and a typical one, and how often they've actually played together. The "best to add" list ranks open drivers by what they add to the alliance.</p></div>
+  <div class="tools">Suggest from ${sel}${ME && byName[ME] && !used.has(ME) ? `<button class="btn" data-bme>Start with me</button>` : ""}${BLD.als.length < 4 ? `<button class="btn" data-badd>+ Alliance</button>` : ""}<button class="btn" data-bauto>Auto-fill open slots</button><button class="btn" data-bclear>Clear all</button></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px">${BLD.als.map(card).join("")}</div>
+  ${matrix}
+  <p class="note" style="margin-top:16px">Win chances use the same model as the predictor (picks the winner ${pct(XM.acc)} of the time on past official quals). The best possible alliance is the top 3 of the pool; a typical one is three drivers around the top quarter. Auto-fill takes the strongest drivers still open, so alliances built later get weaker, like a real draft.</p></section>`;
 }
 
 function vPredict() {
@@ -1451,7 +1541,7 @@ function openDriver(n) {
     <div><h2>${esc(f.name)} ${teamTag(f.team)} ${starBtn(f.name)}</h2>
       <div class="meta"><span class="sc ${tc}" style="height:22px;font-size:11px">${tn.toUpperCase()}</span>${inField ? `<span class="chip">#${f.fieldRank} of ${field.length} in this event</span>` : ""}<span class="chip">#${f.globalRank} of ${ALL.length} on frsim</span>${f.division ? `<span class="chip acc">${esc(titleCase(f.division))} division</span>` : ""}${f.entTeam && EV?.style === "bracket" ? `<span class="chip acc">${esc(f.entTeam.name)}</span>` : ""}${p.region ? `<span class="chip">${esc(p.region)}</span>` : ""}${p.title ? `<span class="chip gold">${esc(p.title)}</span>` : ""}<span class="chip">Data ${confBars(f.conf)}</span></div>
       <div class="meta">${rankBadge(f.r3, "3v3")}${rankBadge(f.r2, "2v2")}${rankBadge(f.r1, "1v1")}</div>
-      <div class="meta">${f.name !== ME ? `<button class="btn sm" data-mesetname="${esc(f.name)}">This is me</button>` : '<span class="youtag" style="margin:0">YOU</span>'}<button class="btn sm" data-cmpadd="${esc(f.name)}">${CMP.includes(f.name) ? "✓ In compare" : "+ Compare"}</button><button class="btn sm" data-predadd="red:${esc(f.name)}">+ Red in predictor</button><button class="btn sm" data-predadd="blue:${esc(f.name)}">+ Blue in predictor</button></div></div></div></div>
+      <div class="meta">${f.name !== ME ? `<button class="btn sm" data-mesetname="${esc(f.name)}">This is me</button>` : '<span class="youtag" style="margin:0">YOU</span>'}<button class="btn sm" data-cmpadd="${esc(f.name)}">${CMP.includes(f.name) ? "✓ In compare" : "+ Compare"}</button><button class="btn sm" data-bldadd="${esc(f.name)}">+ Alliance builder</button><button class="btn sm" data-predadd="red:${esc(f.name)}">+ Red in predictor</button><button class="btn sm" data-predadd="blue:${esc(f.name)}">+ Blue in predictor</button></div></div></div></div>
   <div class="db">
     ${f.live && inField ? `<div class="card" style="border-color:var(--acc)"><h3>At ${esc(titleCase(cleanName(EV.name)))}${f.live.where ? " · " + esc(titleCase(f.live.where)) : ""}</h3><span class="mono" style="font-size:20px">Rank ${f.live.rank}/${f.live.of}</span> <span class="mute">· ${f.live.w}-${f.live.l}-${f.live.t} · ${fmt(f.live.avgRp, 2)} RP/m · ${fmt(f.live.avgOwn)} own pts</span></div>` : ""}
     <div class="metrics">
@@ -1512,6 +1602,10 @@ function after() {
   const ral = document.querySelector("[data-roballowed]"); if (ral) ral.onchange = () => { ROBALLOWED = ral.checked; render(); };
   const dp = $("#divpick"); if (dp) dp.onchange = () => { setDiv(dp.value); render(); };
   const ca = $("#cmpadd"); if (ca) ca.onchange = () => { const n = ca.value.trim(); if (byName[n] && !CMP.includes(n) && CMP.length < 4) { CMP.push(n); save(); render(); $("#cmpadd")?.focus(); } };
+  document.querySelectorAll("[data-bslot]").forEach((inp) => (inp.onchange = () => { const [a, i] = inp.dataset.bslot.split(":").map(Number), v = inp.value.trim(); if (v && !byName[v]) return; BLD.als.forEach((al) => al.forEach((x, k) => x === v && (al[k] = ""))); BLD.als[a][i] = v; saveB(); render(); }));
+  const bp = document.querySelector("[data-bpool]"); if (bp) bp.onchange = () => { BLD.pool = bp.value; saveB(); render(); };
+  const cpp = document.querySelector("[data-cmppair]"); if (cpp) cpp.onchange = () => { CMPPAIR = cpp.value; render(); };
+  const cpk = document.querySelector("[data-cmpkind]"); if (cpk) cpk.onchange = () => { CMPKIND = cpk.value; render(); };
   document.querySelectorAll("[data-slot]").forEach((inp) => (inp.onchange = () => { const [k, i] = inp.dataset.slot.split(":"); PRED[k][+i] = inp.value.trim(); save(); render(); }));
   document.querySelectorAll("[data-teamfill]").forEach((sel) => (sel.onchange = () => { const t = EV.entrants.find((x) => x.id === sel.value); if (t) { PRED[sel.dataset.teamfill] = [...t.members.slice(0, 3), "", "", ""].slice(0, 3); save(); render(); } }));
 }
@@ -1543,6 +1637,22 @@ document.addEventListener("click", (e) => {
   if ((el = t("[data-robopen]"))) { const v = +el.dataset.robopen || null; ROBOPEN = ROBOPEN === v ? null : v; return render(); }
   if ((el = t("[data-seltab]"))) { SELTAB = el.dataset.seltab; localStorage.setItem("scout-seltab", SELTAB); return render(); }
   if ((el = t("[data-divscope]"))) { setDiv(el.dataset.divscope); return go("overview"); }
+  if ((el = t("[data-bfill]"))) { const [a, ...rest] = el.dataset.bfill.split(":"), n = rest.join(":"), al = BLD.als[+a], i = al.findIndex((x) => !byName[x]); if (i >= 0) { al[i] = n; saveB(); } return render(); }
+  if ((el = t("[data-brm]"))) { BLD.als.splice(+el.dataset.brm, 1); saveB(); return render(); }
+  if (t("[data-badd]")) { if (BLD.als.length < 4) BLD.als.push(["", "", ""]); saveB(); return render(); }
+  if (t("[data-bclear]")) { BLD.als = [["", "", ""], ["", "", ""]]; saveB(); return render(); }
+  if (t("[data-bme]")) { const al = BLD.als[0]; if (!al.includes(ME)) { al.unshift(ME); al.length = 3; for (let i = 0; i < 3; i++) al[i] ??= ""; } saveB(); return render(); }
+  if (t("[data-bauto]")) {
+    const pool = (BLD.pool === "event" && EV ? field : BLD.pool === "stars" ? ALL.filter((f) => stars.has(f.name)) : ALL).filter(Boolean).sort((a, b) => strength(b) - strength(a));
+    const used = new Set(BLD.als.flat().filter((n) => byName[n])), next = pool.filter((f) => !used.has(f.name));
+    BLD.als.forEach((al) => al.forEach((x, i) => { if (!byName[x] && next.length) al[i] = next.shift().name; }));
+    saveB(); return render();
+  }
+  if (t("[data-bpred]")) { const ready = BLD.als.map((al) => al.filter((n) => byName[n])).filter((x) => x.length); PRED.red = [...ready[0], "", "", ""].slice(0, 3); PRED.blue = [...ready[1], "", "", ""].slice(0, 3); save(); return go("predict"); }
+  if ((el = t("[data-bldadd]"))) { bldAdd(el.dataset.bldadd); closeDriver(); return go("builder"); }
+  if (t("[data-cmpme]")) { if (!CMP.includes(ME) && CMP.length < 4) { CMP.push(ME); save(); } return render(); }
+  if (t("[data-cmpbuild]")) { BLD.als[0] = [...CMP.slice(0, 3), "", "", ""].slice(0, 3); BLD.als.forEach((al, k) => k && al.forEach((x, i) => CMP.slice(0, 3).includes(x) && (al[i] = ""))); saveB(); return go("builder"); }
+  if (t("[data-cmpmore]")) { CMPMORE = true; return render(); }
   if ((el = t("[data-cmprm]"))) { CMP.splice(CMP.indexOf(el.dataset.cmprm), 1); save(); return render(); }
   if (t("[data-cmpclear]")) { CMP.length = 0; save(); return render(); }
   if ((el = t("[data-cmpadd]"))) { const n = el.dataset.cmpadd; if (!CMP.includes(n)) { if (CMP.length >= 4) CMP.shift(); CMP.push(n); save(); } closeDriver(); return go("compare"); }
