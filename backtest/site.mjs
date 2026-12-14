@@ -20,7 +20,7 @@ export function runSite(D, patch) {
   const ctx = { window: { SCOUT_DATA: D }, localStorage: { getItem: () => null, setItem() {} }, document: {}, console, Math, Date, JSON, Set, Map, Object, Array, Number, String, Float64Array, isNaN, Infinity };
   vm.createContext(ctx);
   vm.runInContext(code, ctx);
-  return ctx.__out;
+  return Object.assign(ctx.__out, { __x: ctx.__x });
 }
 
 // Copy of the data as it would have looked at time T (no matches, events or profile games from after T).

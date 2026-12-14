@@ -183,13 +183,13 @@ function migrateRenames() {
     const c = profCache[k];
     if (!profCache[to]) profCache[to] = { ...c };
     else profCache[to] = { ...profCache[to], recent: [...(profCache[to].recent || []), ...(c.recent || []).filter((m) => !(profCache[to].recent || []).some((x) => x[0] === m[0]))] };
-    profCache[k] = { _t: c._t, v: 3, alias: to };
+    profCache[k] = { _t: c._t, v: 4, alias: to };
   };
   for (const [k, c] of Object.entries(profCache)) if (c && !c.missing && !c.alias && c.name && c.name !== k) moveTo(k, c.name);
   for (const [k, c] of Object.entries(profCache)) for (const [o, u] of c?.was || []) { const oc = profCache[o]; if (oc && !oc.missing && !oc.alias && o !== k && (oc._t || 0) < u) moveTo(o, k); }
 }
 migrateRenames();
-const stale = (n) => (LIVE && !hot.has(n) ? false : FRESH) || !profCache[n] || profCache[n].v !== 3 || now - profCache[n]._t > (hot.has(n) ? HOT_AGE * HOUR : 3 * DAY);
+const stale = (n) => (LIVE && !hot.has(n) ? false : FRESH) || !profCache[n] || profCache[n].v !== 4 || now - profCache[n]._t > (hot.has(n) ? HOT_AGE * HOUR : 3 * DAY);
 const neighbours = (p) => (p?.v >= 2 ? p.recent || [] : []).flatMap((m) => [...(m[4] || []), ...(m[5] || [])]);
 const seen = new Set(), queue = [];
 const enqueue = (n) => { if (n && !seen.has(n) && seen.size < MAX) { seen.add(n); queue.push(n); } };
@@ -203,11 +203,11 @@ async function load(n) {
   downloaded++;
   if (r === undefined) { failed++; return; } // couldn't reach it: try again next run, don't cache
   const p = r?.profile;
-  if (!p) { profCache[n] = { _t: now, v: 3, missing: true }; return; }
+  if (!p) { profCache[n] = { _t: now, v: 4, missing: true }; return; }
   // Looking up an old name returns the renamed player's profile: remember the link, keep their data under the new name.
   if (p.name && p.name !== n) {
     const old = profCache[n]?.recent || [];
-    profCache[n] = { _t: now, v: 3, alias: p.name };
+    profCache[n] = { _t: now, v: 4, alias: p.name };
     n = p.name;
     if (old.length) profCache[n] = { ...(profCache[n] || {}), recent: [...(profCache[n]?.recent || []), ...old] };
   }
@@ -220,10 +220,20 @@ async function load(n) {
   const st = p.stats?.rebuilt;
   // frsim only shows the latest 20 matches, so keep every match we've seen across pulls (newest 150).
   const fresh = (p.matches?.rebuilt || []).map((m) => [m.at, m.team, m.scored, m.against, m.mates, m.foes, m.ranked ? 1 : 0, m.event ? 1 : 0]);
+  // Ranked games also list every player's robot (index 8: [teammates' robots, opponents' robots]), and go back
+  // further (30 games), so they fill in robot lineups and add matches the 20-game list has already dropped.
+  for (const g of p.rebuiltRanked?.recent || []) {
+    if (!g?.at || !Array.isArray(g.score) || !g.mates || !g.opponents) continue;
+    const bots = [g.mates.map((x) => x.team ?? null), g.opponents.map((x) => x.team ?? null)];
+    const hit = fresh.find((m) => Math.abs(m[0] - g.at) < 10e3 && m[2] === g.score[0] && m[3] === g.score[1]);
+    if (hit) hit[8] = bots;
+    else fresh.push([g.at, g.team, g.score[0], g.score[1], g.mates.map((x) => x.name), g.opponents.map((x) => x.name), 1, 0, bots]);
+  }
   const keep = new Map((profCache[n]?.recent || []).map((m) => [m[0], m]));
-  fresh.forEach((m) => keep.set(m[0], m));
+  // the same ranked game from the other list (a few ms apart) shouldn't be stored twice
+  fresh.forEach((m) => { for (const [k, o] of keep) if (k !== m[0] && Math.abs(k - m[0]) < 10e3 && o[2] === m[2] && o[3] === m[3]) keep.delete(k); keep.set(m[0], m); });
   profCache[n] = {
-    _t: now, v: 3, name: p.name, was: (p.was || []).filter((w) => w?.name).map((w) => [w.name, w.until || now]), region: p.region, frcTeam: p.frcTeam, created: p.created, lastOnline: p.lastOnline,
+    _t: now, v: 4, name: p.name, was: (p.was || []).filter((w) => w?.name).map((w) => [w.name, w.until || now]), region: p.region, frcTeam: p.frcTeam, created: p.created, lastOnline: p.lastOnline,
     title: p.rebuiltTitle || null,
     ranked: { "1v1": mode(rr["1v1"]), "2v2": mode(rr["2v2"]), "3v3": mode(rr["3v3"]) },
     events: p.events || null,
@@ -232,6 +242,7 @@ async function load(n) {
     recent: [...keep.values()].sort((a, b) => b[0] - a[0]).slice(0, 150),
     // lifetime games on each robot: [team, games]
     rb: (st?.robots || []).map((r) => [r.team, r.games]),
+    rbn: Object.fromEntries((st?.robots || []).filter((r) => r.name).map((r) => [r.team, r.name])),
     // every REBUILT match ever: [games, wins, losses, draws] per type
     st: st ? { solo: stat(st.solo), multi: stat(st.multi), ranked: stat(st.ranked), games: st.games, hours: Math.round((st.seconds || 0) / 360) / 10, high: st.high, fav: st.favourite ? [st.favourite.team, st.favourite.name] : null } : null,
   };
@@ -274,7 +285,7 @@ const canonDiv = (d, at) => ({
   ...(d.entrants ? { entrants: d.entrants.map((t) => ({ ...t, captain: canon(t.captain, at), members: cArr(t.members, at), bench: canon(t.bench, at) })) } : {}),
   ...(d.sel ? { sel: { ...d.sel, declined: cArr(d.sel.declined, at), turn: canon(d.sel.turn, at), pending: canon(d.sel.pending, at) } } : {}),
 });
-const profiles = {};
+const profiles = {}, robotNames = {};
 // data.js keeps the newest 60 matches per driver (150 for drivers in current events and pinned ones) to stay small.
 const outNames = new Set([...seen].map(current));
 for (const n of outNames) {
@@ -286,14 +297,16 @@ for (const n of outNames) {
   for (const [k, o] of Object.entries(profCache)) if (k !== n && o && !o.missing && current(k) === n) (o.recent || []).forEach((m) => !keep.has(m[0]) && keep.set(m[0], m));
   const isHot = hot.has(n) || (rest.was || []).some(([o]) => hot.has(o));
   const recent = [...keep.values()].sort((a, b) => b[0] - a[0]).slice(0, isHot ? 150 : 60).map((m) => { const r = [...m]; r[4] = cArr(m[4], m[0]); r[5] = cArr(m[5], m[0]); return r; });
-  profiles[n] = { ...rest, recent };
+  const { rbn, ...keepRest } = rest;
+  Object.assign(robotNames, rbn || {});
+  profiles[n] = { ...keepRest, recent };
 }
 const aliases = {};
 for (const old of ALIAS.keys()) if (!profiles[old]) aliases[old] = latest(old);
 console.log(`Renames: ${ALIAS.size} old names linked to ${new Set(Object.values(aliases)).size} current players`);
 
 const data = {
-  fetchedAt: now, pinned: [...pinned].map(latest), aliases,
+  fetchedAt: now, pinned: [...pinned].map(latest), aliases, robotNames,
   catalog: reb.map((e) => ({ id: e.id, name: e.name, style: e.style, official: e.official, status: e.status, startsAt: e.startsAt, teams: e.teams, size: e.size })),
   events: events.map((e) => ({ ...canonDiv(e, e.startsAt || now), divisions: e.divisions.map((d) => canonDiv(d, e.startsAt || now)) })),
   history: history.map((h) => canonDiv(h, h.date || now)),
