@@ -183,13 +183,13 @@ function migrateRenames() {
     const c = profCache[k];
     if (!profCache[to]) profCache[to] = { ...c };
     else profCache[to] = { ...profCache[to], recent: [...(profCache[to].recent || []), ...(c.recent || []).filter((m) => !(profCache[to].recent || []).some((x) => x[0] === m[0]))] };
-    profCache[k] = { _t: c._t, v: 4, alias: to };
+    profCache[k] = { _t: c._t, v: 5, alias: to };
   };
   for (const [k, c] of Object.entries(profCache)) if (c && !c.missing && !c.alias && c.name && c.name !== k) moveTo(k, c.name);
   for (const [k, c] of Object.entries(profCache)) for (const [o, u] of c?.was || []) { const oc = profCache[o]; if (oc && !oc.missing && !oc.alias && o !== k && (oc._t || 0) < u) moveTo(o, k); }
 }
 migrateRenames();
-const stale = (n) => (LIVE && !hot.has(n) ? false : FRESH) || !profCache[n] || profCache[n].v !== 4 || now - profCache[n]._t > (hot.has(n) ? HOT_AGE * HOUR : 3 * DAY);
+const stale = (n) => (LIVE && !hot.has(n) ? false : FRESH) || !profCache[n] || profCache[n].v !== 5 || now - profCache[n]._t > (hot.has(n) ? HOT_AGE * HOUR : 3 * DAY);
 const neighbours = (p) => (p?.v >= 2 ? p.recent || [] : []).flatMap((m) => [...(m[4] || []), ...(m[5] || [])]);
 const seen = new Set(), queue = [];
 const enqueue = (n) => { if (n && !seen.has(n) && seen.size < MAX) { seen.add(n); queue.push(n); } };
@@ -203,19 +203,26 @@ async function load(n) {
   downloaded++;
   if (r === undefined) { failed++; return; } // couldn't reach it: try again next run, don't cache
   const p = r?.profile;
-  if (!p) { profCache[n] = { _t: now, v: 4, missing: true }; return; }
+  if (!p) { profCache[n] = { _t: now, v: 5, missing: true }; return; }
   // Looking up an old name returns the renamed player's profile: remember the link, keep their data under the new name.
   if (p.name && p.name !== n) {
     const old = profCache[n]?.recent || [];
-    profCache[n] = { _t: now, v: 4, alias: p.name };
+    profCache[n] = { _t: now, v: 5, alias: p.name };
     n = p.name;
     if (old.length) profCache[n] = { ...(profCache[n] || {}), recent: [...(profCache[n]?.recent || []), ...old] };
   }
   const rr = p.rebuiltRanked?.modes || {};
-  const mode = (m) => m && {
-    rank: m.rank, rating: m.rating, peakRank: m.peakRank, peakRating: m.peakRating,
-    games: m.games, wins: m.wins, losses: m.losses, draws: m.draws, place: m.place,
-    placed: m.placed, bestStreak: m.bestStreak, elo: (m.elo || []).slice(-40),
+  // A new ranked season resets every ladder. Until a player places again, use their final rating from
+  // the season that just ended (frsim keeps it in history), so the ranked part of the score doesn't vanish.
+  const last = (p.rebuiltRanked?.history || []).slice().sort((a, b) => b.season - a.season)[0];
+  const mode = (m, k) => {
+    if (!m) return m;
+    const o = { rank: m.rank, rating: m.rating, peakRank: m.peakRank, peakRating: m.peakRating,
+      games: m.games, wins: m.wins, losses: m.losses, draws: m.draws, place: m.place,
+      placed: m.placed, bestStreak: m.bestStreak, elo: (m.elo || []).slice(-40) };
+    const h = last?.modes?.[k];
+    if (!m.placed && h?.finalRating != null && h.final) Object.assign(o, { rank: h.final, rating: h.finalRating, peakRating: h.peakRating ?? o.peakRating, place: h.place ?? null, placed: true, season: last.season });
+    return o;
   };
   const st = p.stats?.rebuilt;
   // frsim only shows the latest 20 matches, so keep every match we've seen across pulls (newest 150).
@@ -233,9 +240,9 @@ async function load(n) {
   // the same ranked game from the other list (a few ms apart) shouldn't be stored twice
   fresh.forEach((m) => { for (const [k, o] of keep) if (k !== m[0] && Math.abs(k - m[0]) < 10e3 && o[2] === m[2] && o[3] === m[3]) keep.delete(k); keep.set(m[0], m); });
   profCache[n] = {
-    _t: now, v: 4, name: p.name, was: (p.was || []).filter((w) => w?.name).map((w) => [w.name, w.until || now]), region: p.region, frcTeam: p.frcTeam, created: p.created, lastOnline: p.lastOnline,
+    _t: now, v: 5, name: p.name, was: (p.was || []).filter((w) => w?.name).map((w) => [w.name, w.until || now]), region: p.region, frcTeam: p.frcTeam, created: p.created, lastOnline: p.lastOnline,
     title: p.rebuiltTitle || null,
-    ranked: { "1v1": mode(rr["1v1"]), "2v2": mode(rr["2v2"]), "3v3": mode(rr["3v3"]) },
+    ranked: { "1v1": mode(rr["1v1"], "1v1"), "2v2": mode(rr["2v2"], "2v2"), "3v3": mode(rr["3v3"], "3v3") },
     events: p.events || null,
     awards: (p.awards || []).filter((a) => a.game === "rebuilt").map((a) => ({ name: a.name, kind: a.kind, at: a.at })),
     // [at, robot, scored, against, mates, foes, ranked, event]

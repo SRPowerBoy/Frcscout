@@ -900,7 +900,7 @@ function groups() {
 const scChip = (s) => `<span class="sc ${tierOf(s)[1]}">${s}</span>`;
 const confBars = (c) => `<span class="conf" title="Data confidence ${c}/4">${[1, 2, 3, 4].map((i) => `<i class="${i <= c ? "on" : ""}"></i>`).join("")}</span>`;
 const rankCls = (r) => !r ? "r-oth" : /Einstein/.test(r) ? "r-ein" : /Champion/.test(r) ? "r-cha" : /Diamond/.test(r) ? "r-dia" : /Platinum/.test(r) ? "r-pla" : /Gold/.test(r) ? "r-gol" : /Silver/.test(r) ? "r-sil" : "r-oth";
-const rankBadge = (m, label) => m?.placed ? `<span class="rankb ${rankCls(m.rank)}">${label ? label + " · " : ""}${esc(m.rank)} <span class="mono dim">${m.rating}</span></span>` : `<span class="rankb r-oth">${label ? label + " · " : ""}unplaced</span>`;
+const rankBadge = (m, label) => m?.placed ? `<span class="rankb ${rankCls(m.rank)}" ${m.season ? `title="Final rating from ranked season ${m.season}; not placed in the new season yet"` : ""}>${label ? label + " · " : ""}${esc(m.rank)} <span class="mono dim">${m.rating}${m.season ? " · S" + m.season : ""}</span></span>` : `<span class="rankb r-oth">${label ? label + " · " : ""}unplaced</span>`;
 const teamTag = (t) => (t ? `<span class="team">${t}</span>` : "");
 const trendTag = (t) => (t == null ? '<span class="dim">—</span>' : t > 15 ? `<span class="up">▲ ${t}</span>` : t < -15 ? `<span class="down">▼ ${-t}</span>` : `<span class="mute">● ${t > 0 ? "+" : ""}${t}</span>`);
 const nameLink = (n) => (byName[n] ? `<span class="lnk" data-p="${esc(n)}">${esc(n)}</span>` : `<span class="mute">${esc(n)}</span>`);
@@ -1818,9 +1818,23 @@ function vRobotRank() {
     <div class="card"><h3>Popularity vs strength <span class="sp">this week</span></h3>${robotMap()}<p class="chartcap">Top right: strong and widely used. Top left: strong but under-used, worth a look.</p></div>
   </div>
   <div class="card" style="overflow:auto"><table class="mini">${head}<tbody>${ROBOTS.map((r) => row(r) + (ROBOPEN === r.team ? `<tr><td colspan="${cols}" style="white-space:normal;padding:0 0 12px">${robotReview(r)}</td></tr>` : "")).join("")}</tbody></table></div>
+  ${newRobots()}
   <p class="note">Ranked from ${fmt(ROBM.rows)} 3v3 matches: ranked, casual and event games (junk casual games left out; 1v1 and 2v2 don't count). Every match's winning margin is split between the drivers and their robots and solved for all of them at once, so a robot only gets credit for winning by more than its drivers' skill explains. Ranked games list every player's robot; in other games only the robots players recorded count, and the rest count as an average robot. <b>Adds</b> = margin points per robot vs the average robot. Robot score: 60 = average, 15 points per standard deviation. Tiers: S 80+, A 65+, B 50+, C 35+. Click a robot for its review.</p>`;
 }
 const newChip = (r) => (r?.isNew ? ' <span class="chip acc" style="font-size:10px;padding:1px 7px" title="First seen in the last 10 days">NEW</span>' : "") + (r?.thin ? ' <span class="chip" style="font-size:10px;padding:1px 7px" title="Fewer than 150 tracked 3v3 games: the score is a rough early estimate and will move">few games</span>' : "");
+// Robots seen in the data but without enough 3v3 games to rank yet (usually ones frsim just added).
+function newRobots() {
+  const ranked = new Set(ROBOTS.map((r) => r.team)), M = new Map();
+  const get = (t) => M.get(t) || (M.set(t, { t, g: 0, w: 0, l: 0, first: Infinity, last: 0, drivers: new Set(), lineup: 0 }), M.get(t));
+  for (const x of RM) { if (ranked.has(x.team)) continue; const e = get(x.team); if (x.at < e.first) e.first = x.at; if (x.at > e.last) e.last = x.at; if (x.solo) continue; e.g++; e.drivers.add(x.owner); if (x.win === 1) e.w++; else if (x.win === 0) e.l++; }
+  for (const [t, n] of ROBM.n) if (!ranked.has(t)) get(t).lineup = n;
+  const list = [...M.values()].filter((e) => e.g + e.lineup > 0).sort((a, b) => b.last - a.last || b.g - a.g);
+  if (!list.length) return "";
+  return `<div class="card" style="overflow:auto;margin-top:14px"><h3>New and rarely seen robots <span class="sp">not enough games to rank yet</span></h3>
+    <table class="mini"><thead><tr><th>Robot</th><th class="num" title="Games in players' own records (any team mode)">Games</th><th class="num">Record</th><th class="num" title="3v3 matches where it was on the field (from ranked lineups too)">3v3 seen</th><th class="num">Drivers</th><th>First seen</th><th>Last played</th></tr></thead><tbody>
+    ${list.map((e) => `<tr><td><b>${e.t}</b> <span class="mute">${esc(robotName(e.t))}</span>${NOW - e.first < 10 * DAY ? ' <span class="chip acc" style="font-size:10px;padding:1px 7px">NEW</span>' : ""}</td><td class="num mono">${e.g}</td><td class="num mono">${e.w}-${e.l}</td><td class="num mono">${e.lineup}</td><td class="num mono">${e.drivers.size}</td><td class="mono dim">${isFinite(e.first) ? agoH(e.first) : "—"}</td><td class="mono dim">${e.last ? agoH(e.last) : "—"}</td></tr>`).join("")}</tbody></table>
+    <p class="chartcap">A robot joins the rankings once it has 8+ tracked 3v3 games. Until then its score would mostly be noise.</p></div>`;
+}
 function robotMap() {
   const rs = ROBOTS.filter((r) => r.use7 > 0);
   if (rs.length < 3) return '<div class="mute">Not enough robot data this week.</div>';
