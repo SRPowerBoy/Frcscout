@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FRS Scout · 10 style directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;700&family=Archivo+Black&family=Archivo+Narrow:wght@500;700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;700&family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=VT323&family=Caveat:wght@600&family=Fraunces:opsz,wght@9..144,600;9..144,900&display=swap" rel="stylesheet">
+<style>
+/* Palettes swap the accent roles every style draws from. */
+:root, [data-pal="alliance"] { --a1:#e5484d; --a2:#3e7bfa; --a3:#f5c451; --ink:#101216; --paper:#f4f1ea; }
+[data-pal="hazard"] { --a1:#ff8a1f; --a2:#9aa4b8; --a3:#ffd23f; --ink:#121317; --paper:#f2efe8; }
+[data-pal="turf"] { --a1:#d7f04a; --a2:#1f9d6b; --a3:#ffffff; --ink:#0c1a14; --paper:#eef2ea; }
+*{box-sizing:border-box}
+body{margin:0;background:#0d0e11;color:#e9eaee;font:14px/1.45 Inter,system-ui,sans-serif}
+.top{position:sticky;top:0;z-index:5;background:#0d0e11;border-bottom:1px solid #23252c;padding:14px 32px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.top h1{margin:0;font:800 18px Inter;letter-spacing:-.3px}
+.top p{margin:0;color:#8b8f9b;font-size:13px}
+.pals{margin-left:auto;display:flex;gap:8px}
+.pals button{display:flex;align-items:center;gap:8px;background:#16181d;border:1px solid #2a2d35;color:#e9eaee;border-radius:8px;padding:7px 12px;font:600 12.5px Inter;cursor:pointer}
+.pals button.on{border-color:#e9eaee}
+.pals i{display:inline-flex;gap:2px}.pals i b{width:12px;height:12px;border-radius:2px;display:block}
+.wrap{max-width:1440px;margin:0 auto;padding:28px 32px 80px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(640px,100%),1fr));gap:28px}
+.style{border:1px solid #23252c;border-radius:6px;overflow:hidden;background:#15171c}
+.cap{display:flex;align-items:baseline;gap:12px;padding:14px 18px;border-bottom:1px solid #23252c}
+.cap b{font:800 12px JetBrains Mono;color:#8b8f9b}
+.cap h2{margin:0;font:700 16px Inter}
+.cap span{color:#8b8f9b;font-size:12.5px;margin-left:auto;text-align:right;max-width:330px}
+.stage{height:400px;position:relative;overflow:hidden}
+.ph{display:flex;align-items:center;justify-content:center;text-align:center;font:700 10px JetBrains Mono;letter-spacing:.5px;text-transform:uppercase;border:2px dashed currentColor;opacity:.7;padding:6px}
+.pals-sec{max-width:1440px;margin:0 auto;padding:0 32px 30px}
+.pals-sec h2{font:800 20px Inter;margin:30px 0 14px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.pcard{border:1px solid #23252c;border-radius:6px;padding:16px;background:#15171c}
+.pcard h3{margin:0 0 4px;font:700 15px Inter}.pcard p{margin:0 0 12px;color:#8b8f9b;font-size:12.5px}
+.sw{display:flex;gap:6px}.sw div{flex:1;height:54px;border-radius:4px;display:flex;align-items:flex-end;padding:5px;font:600 10px JetBrains Mono}
+
+/* 1 PIT WALL TELEMETRY */
+.s1{background:#08090b;color:#d8dbe2;font-family:'Barlow Condensed';padding:18px 22px}
+.s1 .hd{display:flex;align-items:center;gap:12px;border-bottom:2px solid var(--a3);padding-bottom:8px}
+.s1 .hd b{font:800 italic 28px 'Barlow Condensed';letter-spacing:.5px;text-transform:uppercase}
+.s1 .hd span{margin-left:auto;font:600 13px 'JetBrains Mono';color:var(--a3)}
+.s1 table{width:100%;border-collapse:collapse;margin-top:10px;font:600 18px 'Barlow Condensed'}
+.s1 td{padding:5px 6px;border-bottom:1px solid #1c1f25}
+.s1 td.p{width:30px;color:#6b7180}.s1 td.n{text-transform:uppercase;letter-spacing:.5px}
+.s1 td.t{font:500 15px 'JetBrains Mono';text-align:right}
+.s1 .sec{display:flex;gap:2px;width:120px}.s1 .sec i{flex:1;height:10px;background:#2a2e37}.s1 .sec i.g{background:#24d07c}.s1 .sec i.p{background:#b257ff}.s1 .sec i.y{background:var(--a3)}
+.s1 .bot{display:flex;gap:14px;margin-top:14px}
+.s1 .kp{border-left:4px solid var(--a1);padding:2px 10px}.s1 .kp b{display:block;font:800 34px 'Barlow Condensed'}.s1 .kp small{color:#6b7180;font-size:13px;text-transform:uppercase;letter-spacing:1px}
+.s1 .ph{flex:1;color:#6b7180;height:70px}
+
+/* 2 FIELD BLUEPRINT */
+.s2{background:#0f3c7a;color:#dbe8ff;font-family:'IBM Plex Mono';padding:20px;background-image:linear-gradient(#ffffff14 1px,transparent 1px),linear-gradient(90deg,#ffffff14 1px,transparent 1px);background-size:20px 20px}
+.s2 .frame{border:1.5px solid #dbe8ff;height:100%;position:relative;padding:14px}
+.s2 .tb{position:absolute;right:-1.5px;bottom:-1.5px;border:1.5px solid #dbe8ff;display:grid;grid-template-columns:auto auto;font-size:10px}
+.s2 .tb div{padding:4px 8px;border:.75px solid #dbe8ff}
+.s2 h3{margin:0;font:600 20px 'IBM Plex Sans Condensed';letter-spacing:2px;text-transform:uppercase}
+.s2 .dim{display:flex;align-items:center;gap:6px;font-size:10px;margin:8px 0 12px;color:#9fc0f5}.s2 .dim i{flex:1;border-top:1px solid #9fc0f5;position:relative}
+.s2 .row{display:grid;grid-template-columns:22px 1fr 70px 60px;gap:8px;padding:5px 0;border-bottom:1px dashed #9fc0f580;font-size:12.5px}
+.s2 .row b{color:var(--a3)}
+.s2 .bars{display:flex;align-items:flex-end;gap:10px;height:70px;margin-top:14px}
+.s2 .bars i{width:26px;border:1.5px solid #dbe8ff;background:repeating-linear-gradient(45deg,#dbe8ff33 0 2px,transparent 2px 6px)}
+.s2 .ph{position:absolute;right:16px;top:16px;width:130px;height:90px;color:#dbe8ff}
+
+/* 3 STADIUM LED SCOREBOARD */
+.s3{background:#050505;color:var(--a3);font-family:'VT323';padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.s3 .panel{background:#0c0c0c;border:3px solid #1d1d1d;padding:10px 14px;background-image:radial-gradient(#ffffff0a 1px,transparent 1.5px);background-size:5px 5px}
+.s3 .big{font-size:84px;line-height:.9;text-shadow:0 0 12px currentColor}
+.s3 .red{color:var(--a1)}.s3 .blu{color:var(--a2)}
+.s3 .lbl{font-size:22px;color:#7a7a7a;letter-spacing:2px}
+.s3 .rows div{display:flex;justify-content:space-between;font-size:26px;border-bottom:1px solid #1d1d1d}
+.s3 .ph{grid-column:span 2;height:70px;color:#5a5a5a;font-family:'JetBrains Mono'}
+
+/* 4 SWISS SCOUTING REPORT */
+.s4{background:var(--paper);color:#111;font-family:Inter;padding:22px 26px;display:grid;grid-template-columns:1.1fr 1fr;gap:22px}
+.s4 .kick{font:700 10.5px Inter;letter-spacing:2px;text-transform:uppercase;color:var(--a1);border-top:3px solid #111;padding-top:6px}
+.s4 h3{font:900 46px/0.95 Inter;letter-spacing:-2px;margin:8px 0}
+.s4 p{font-size:12.5px;color:#444;margin:0}
+.s4 .num{font:900 92px/0.85 Inter;letter-spacing:-5px}
+.s4 .num small{font:700 13px Inter;letter-spacing:0;display:block;margin-top:6px}
+.s4 ol{margin:12px 0 0;padding:0;list-style:none;font-size:13px}
+.s4 li{display:grid;grid-template-columns:24px 1fr 34px;padding:6px 0;border-bottom:1px solid #111}
+.s4 li b{font-weight:900}.s4 li span:last-child{text-align:right;font-weight:800}
+.s4 .ph{height:110px;color:#888;margin-top:12px}
+
+/* 5 DRIVER STATION */
+.s5{background:#2b2d31;color:#e6e6e6;font:12px 'IBM Plex Sans Condensed';padding:10px;display:grid;grid-template-columns:150px 1fr;gap:8px}
+.s5 .side{background:#1f2023;border:1px solid #111;padding:8px;display:flex;flex-direction:column;gap:6px}
+.s5 .st{display:flex;align-items:center;gap:6px;background:#141517;padding:5px 7px;border:1px solid #000}
+.s5 .st i{width:12px;height:12px;background:#24d07c;border:1px solid #000}.s5 .st i.r{background:var(--a1)}
+.s5 .main{background:#1f2023;border:1px solid #111;padding:10px}
+.s5 .tabs{display:flex;gap:2px;margin:-10px -10px 10px;background:#141517}
+.s5 .tabs b{padding:6px 12px;font-weight:500;color:#9a9a9a}.s5 .tabs b.on{background:#1f2023;color:#fff;border-top:2px solid var(--a2)}
+.s5 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.s5 .g{background:#141517;border:1px solid #000;padding:8px}.s5 .g b{display:block;font:700 24px 'JetBrains Mono';color:var(--a3)}
+.s5 .meter{height:14px;background:#000;margin-top:8px;border:1px solid #444}.s5 .meter i{display:block;height:100%;width:72%;background:var(--a2)}
+.s5 .ph{height:120px;color:#777;margin-top:8px}
+
+/* 6 TRADING CARD */
+.s6{background:#e9e4d8;display:flex;align-items:center;justify-content:center;gap:24px;font-family:'Archivo Narrow'}
+.s6 .card{width:220px;height:330px;background:#111;border:8px solid var(--a1);border-radius:12px;padding:10px;color:#fff;display:flex;flex-direction:column;box-shadow:6px 6px 0 #111}
+.s6 .card.b{border-color:var(--a2);transform:rotate(4deg)}
+.s6 .nm{display:flex;justify-content:space-between;font:400 18px 'Archivo Black';text-transform:uppercase}
+.s6 .nm span{background:var(--a3);color:#111;padding:0 6px}
+.s6 .art{flex:1;margin:8px 0;color:#aaa}
+.s6 .stats div{display:flex;justify-content:space-between;border-top:1px solid #333;padding:3px 0;font-weight:700;text-transform:uppercase;font-size:13px}
+
+/* 7 BRUTALIST BRACKET */
+.s7{background:#fff;color:#000;font-family:'Space Grotesk';padding:0;display:grid;grid-template-columns:1fr 1fr;border:0}
+.s7 .c{border:3px solid #000;margin:-1.5px;padding:14px}
+.s7 h3{font:700 54px/0.9 'Space Grotesk';letter-spacing:-3px;margin:0;text-transform:uppercase}
+.s7 .tag{display:inline-block;background:var(--a1);color:#000;font-weight:700;padding:2px 8px;border:3px solid #000;margin-top:10px}
+.s7 .m{display:flex;justify-content:space-between;border-bottom:3px solid #000;padding:6px 0;font-weight:700;font-size:16px}
+.s7 .m:last-child{border:0}.s7 .m b{background:#000;color:#fff;padding:0 8px}
+.s7 .ph{height:100%;min-height:120px;color:#000}
+
+/* 8 BROADCAST */
+.s8{background:#0b0f1a;color:#fff;font-family:'Barlow Condensed';padding:24px;position:relative}
+.s8 .ph{position:absolute;inset:20px 20px 150px 20px;color:#4a5570}
+.s8 .lt{position:absolute;left:24px;right:24px;bottom:24px}
+.s8 .row{display:flex;height:46px;margin-top:6px}
+.s8 .row .team{width:110px;background:var(--a1);display:flex;align-items:center;justify-content:center;font:800 italic 26px 'Barlow Condensed';clip-path:polygon(0 0,100% 0,88% 100%,0 100%)}
+.s8 .row.b .team{background:var(--a2)}
+.s8 .row .names{flex:1;background:#fff;color:#0b0f1a;display:flex;align-items:center;gap:18px;padding:0 18px 0 24px;margin-left:-14px;clip-path:polygon(4% 0,100% 0,100% 100%,0 100%);font:700 20px 'Barlow Condensed';text-transform:uppercase}
+.s8 .row .sc{width:80px;background:#0b0f1a;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font:800 30px 'Barlow Condensed'}
+.s8 .bug{position:absolute;top:24px;right:24px;background:var(--a3);color:#0b0f1a;font:800 italic 18px 'Barlow Condensed';padding:4px 12px;text-transform:uppercase}
+
+/* 9 LAB NOTEBOOK */
+.s9{background:#fbfaf4;color:#1d2a44;font-family:'IBM Plex Mono';padding:20px 26px;background-image:linear-gradient(#9cc3e633 1px,transparent 1px),linear-gradient(90deg,#9cc3e633 1px,transparent 1px);background-size:16px 16px;border-left:28px solid #fbfaf4;box-shadow:inset 2px 0 0 #e88}
+.s9 h3{font:600 34px Caveat;margin:0;color:#1d2a44}
+.s9 .hl{background:color-mix(in srgb,var(--a3) 70%,transparent);padding:0 4px}
+.s9 .note{font:600 20px Caveat;color:var(--a1);transform:rotate(-3deg);display:inline-block;margin:6px 0}
+.s9 table{border-collapse:collapse;font-size:12.5px;margin-top:6px}
+.s9 td{border:1px solid #1d2a44;padding:4px 10px}
+.s9 .ph{position:absolute;right:28px;top:24px;width:150px;height:120px;color:#7a8aa8;transform:rotate(2deg);background:#fbfaf4}
+.s9 svg{margin-top:10px}
+
+/* 10 TERMINAL */
+.s10{background:#030a05;color:#4dff88;font:13.5px/1.55 'JetBrains Mono';padding:16px 20px;text-shadow:0 0 6px #4dff8855}
+.s10 .dim{color:#1f8a46}.s10 .hi{color:#030a05;background:#4dff88;text-shadow:none;padding:0 4px}
+.s10 .acc{color:var(--a3)}
+.s10 .ph{height:70px;color:#1f8a46;margin-top:10px}
+.s10 .cur{display:inline-block;width:9px;height:16px;background:#4dff88;vertical-align:-3px;animation:b 1s steps(1) infinite}
+@keyframes b{50%{opacity:0}}
+</style>
+</head>
+<body data-pal="hazard">
+<div class="top">
+  <h1>FRS Scout · 10 style directions</h1>
+  <p>Each one is a mock of the same content. Dashed boxes are placeholder art and must be replaced.</p>
+  <div class="pals">
+    <button data-p="alliance"><i><b style="background:#e5484d"></b><b style="background:#3e7bfa"></b><b style="background:#f5c451"></b></i>Alliance</button>
+    <button data-p="hazard" class="on"><i><b style="background:#ff8a1f"></b><b style="background:#9aa4b8"></b><b style="background:#ffd23f"></b></i>Hazard</button>
+    <button data-p="turf"><i><b style="background:#d7f04a"></b><b style="background:#1f9d6b"></b><b style="background:#ffffff"></b></i>Turf</button>
+  </div>
+</div>
+
+<div class="wrap">
+
+<div class="style"><div class="cap"><b>01</b><h2>Pit Wall Telemetry</h2><span>F1 timing-screen energy: condensed italic caps, sector bars, a live leaderboard feel.</span></div>
+<div class="stage s1">
+  <div class="hd"><b>Driver Rankings</b><span>LIVE · 3,983 DRIVERS</span></div>
+  <table>
+    <tr><td class="p">01</td><td class="n">caseworth_1833</td><td><div class="sec"><i class="p"></i><i class="g"></i><i class="g"></i></div></td><td class="t">99</td></tr>
+    <tr><td class="p">02</td><td class="n">EinSteiner3</td><td><div class="sec"><i class="g"></i><i class="p"></i><i class="y"></i></div></td><td class="t">98</td></tr>
+    <tr><td class="p">03</td><td class="n">eback09005</td><td><div class="sec"><i class="g"></i><i class="y"></i><i class="g"></i></div></td><td class="t">98</td></tr>
+    <tr><td class="p">04</td><td class="n">BossCamp</td><td><div class="sec"><i class="y"></i><i class="g"></i><i></i></div></td><td class="t">98</td></tr>
+  </table>
+  <div class="bot"><div class="kp"><b>84.7</b><small>Field strength</small></div><div class="kp" style="border-color:var(--a2)"><b>74.1%</b><small>Winners called</small></div><div class="ph">Placeholder art · robot silhouette</div></div>
+</div></div>
+
+<div class="style"><div class="cap"><b>02</b><h2>Field Blueprint</h2><span>Engineering drawing: blueprint paper, line work, dimension callouts and a title block.</span></div>
+<div class="stage s2"><div class="frame">
+  <h3>Robot 1678 · Citrus Circuits</h3>
+  <div class="dim">|<i></i> ROBOT SCORE 86 · ADDS +54 PTS ±7 <i></i>|</div>
+  <div class="row"><span>01</span><span>caseworth_1833</span><b>92</b><span>41-12</span></div>
+  <div class="row"><span>02</span><span>Kaiju_Jones</span><b>90</b><span>33-9</span></div>
+  <div class="row"><span>03</span><span>SteelBukkit</span><b>84</b><span>6-1</span></div>
+  <div class="bars"><i style="height:90%"></i><i style="height:72%"></i><i style="height:60%"></i><i style="height:44%"></i><i style="height:30%"></i></div>
+  <div class="ph">Placeholder art · robot line drawing</div>
+  <div class="tb"><div>DWG</div><div>RBT-1678</div><div>SCALE</div><div>1:1 · 3V3</div></div>
+</div></div></div>
+
+<div class="style"><div class="cap"><b>03</b><h2>Stadium LED Scoreboard</h2><span>Dot-matrix glow on black, like the big board over the field. Loud and readable from across the room.</span></div>
+<div class="stage s3">
+  <div class="panel"><div class="lbl">RED ALLIANCE</div><div class="big red">1745</div><div class="lbl">WIN CHANCE 63%</div></div>
+  <div class="panel"><div class="lbl">BLUE ALLIANCE</div><div class="big blu">1522</div><div class="lbl">WIN CHANCE 37%</div></div>
+  <div class="panel rows" style="grid-column:span 2"><div><span>1 CASEWORTH_1833</span><span>99</span></div><div><span>2 EINSTEINER3</span><span>98</span></div><div><span>3 EBACK09005</span><span>98</span></div></div>
+  <div class="ph">Placeholder art · field overhead</div>
+</div></div>
+
+<div class="style"><div class="cap"><b>04</b><h2>Swiss Scouting Report</h2><span>Printed-dossier editorial: paper, strict grid, huge numbers, one sharp accent.</span></div>
+<div class="stage s4">
+  <div><div class="kick">Scouting report · Dec 14</div><h3>SteelBukkit</h3><p>Ahead of 97% of drivers. Strongest at event results; Elo is where the next places come from.</p><div class="ph">Placeholder art · driver avatar</div></div>
+  <div><div class="num">73<small>Scout score · #120 of 3,983</small></div>
+    <ol><li><span>1</span><b>Adjusted scoring</b><span>p93</span></li><li><span>2</span><b>Match rating</b><span>p97</span></li><li><span>3</span><b>Elo</b><span>p96</span></li><li><span>4</span><b>Results</b><span>p98</span></li></ol></div>
+</div></div>
+
+<div class="style"><div class="cap"><b>05</b><h2>Driver Station</h2><span>Looks like the FRC Driver Station: dense grey panels, status lights, tabbed tools.</span></div>
+<div class="stage s5">
+  <div class="side"><div class="st"><i></i>Data link</div><div class="st"><i></i>Ranked season 3</div><div class="st"><i class="r"></i>Event: none live</div><div class="ph">Placeholder art · team logo</div></div>
+  <div class="main"><div class="tabs"><b class="on">Rankings</b><b>Robots</b><b>Predict</b><b>Compare</b></div>
+    <div class="grid"><div class="g">Drivers<b>3983</b></div><div class="g">Elite<b>21</b></div><div class="g">Robots<b>32</b></div></div>
+    <div class="meter"><i></i></div><div style="margin-top:4px;color:#9a9a9a">Predictor accuracy 74.1%</div>
+    <div class="ph">Placeholder art · chart panel</div></div>
+</div></div>
+
+<div class="style"><div class="cap"><b>06</b><h2>Trading Cards</h2><span>Every driver and robot as a collectible card with stat lines. Fun, shareable, bold borders.</span></div>
+<div class="stage s6">
+  <div class="card"><div class="nm">BossCamp<span>98</span></div><div class="art ph">Placeholder art · driver card portrait</div><div class="stats"><div><span>Adj. scoring</span><span>p99</span></div><div><span>Match rtg</span><span>p99</span></div><div><span>Robot</span><span>1678</span></div></div></div>
+  <div class="card b"><div class="nm">1678<span>86</span></div><div class="art ph">Placeholder art · robot card render</div><div class="stats"><div><span>Adds</span><span>+54</span></div><div><span>Tier</span><span>S</span></div><div><span>Usage</span><span>8.4%</span></div></div></div>
+</div></div>
+
+<div class="style"><div class="cap"><b>07</b><h2>Brutalist Bracket</h2><span>Thick black rules, raw type, zero decoration. Feels like a tournament bracket taped to the pit wall.</span></div>
+<div class="stage s7">
+  <div class="c"><h3>Corgi<br>Cup</h3><span class="tag">272 DRIVERS</span></div>
+  <div class="c"><div class="ph">Placeholder art · event poster</div></div>
+  <div class="c"><div class="m"><span>A1 caseworth</span><b>1745</b></div><div class="m"><span>A4 Kaiju</span><b>1612</b></div></div>
+  <div class="c"><div class="m"><span>Predicted</span><b>63%</b></div><div class="m"><span>Upsets</span><b>4</b></div></div>
+</div></div>
+
+<div class="style"><div class="cap"><b>08</b><h2>Match Broadcast</h2><span>TV graphics package: slanted lower thirds, alliance colour blocks, a corner bug.</span></div>
+<div class="stage s8">
+  <div class="bug">Predict · Q42</div>
+  <div class="ph">Placeholder art · arena hero shot</div>
+  <div class="lt">
+    <div class="row"><div class="team">RED</div><div class="names"><span>caseworth</span><span>Pongo</span><span>NV_</span></div><div class="sc">63%</div></div>
+    <div class="row b"><div class="team">BLUE</div><div class="names"><span>EinSteiner3</span><span>David</span><span>next</span></div><div class="sc">37%</div></div>
+  </div>
+</div></div>
+
+<div class="style"><div class="cap"><b>09</b><h2>Lab Notebook</h2><span>Graph paper, handwritten margin notes and highlighter, like a scout's real notebook.</span></div>
+<div class="stage s9" style="position:relative">
+  <h3>Robot 2481 · Roboteers</h3>
+  <div>Adds <span class="hl">+50 pts per robot</span> once drivers are taken out.</div>
+  <span class="note">top-4 robot, used by almost nobody!</span>
+  <table><tr><td>Driver</td><td>Rtg</td><td>W-L</td></tr><tr><td>Kaiju_Jones</td><td>91</td><td>12-3</td></tr><tr><td>Pongo</td><td>88</td><td>9-4</td></tr></table>
+  <svg width="260" height="60"><polyline points="0,50 40,42 80,46 120,30 160,24 200,12 250,8" fill="none" stroke="#1d2a44" stroke-width="2"/><circle cx="250" cy="8" r="4" fill="none" stroke="var(--a1)" stroke-width="2"/></svg>
+  <div class="ph">Placeholder art · robot sketch</div>
+</div></div>
+
+<div class="style"><div class="cap"><b>10</b><h2>Terminal</h2><span>Phosphor-green command line. For people who already run fetch.mjs.</span></div>
+<div class="stage s10">
+<div><span class="dim">$</span> scout rank --top 4</div>
+<div><span class="hi"> #  DRIVER           SCORE  ADJ   MATCH </span></div>
+<div> 1  caseworth_1833     99   p99   p99</div>
+<div> 2  EinSteiner3        98   p98   p99</div>
+<div> 3  eback09005         98   p99   p97</div>
+<div><span class="dim">$</span> scout robot 1678</div>
+<div><span class="acc">1678 Citrus Circuits</span>  score 86  adds +54 ±7  [##########----]</div>
+<div><span class="dim">$</span> <span class="cur"></span></div>
+<div class="ph">Placeholder art · ascii logo</div>
+</div></div>
+
+</div>
+
+<div class="pals-sec"><h2>Colour palettes</h2><div class="pgrid">
+  <div class="pcard"><h3>Alliance</h3><p>Red vs blue straight from the field, with a gold for winners.</p><div class="sw"><div style="background:#e5484d;color:#fff">#e5484d</div><div style="background:#3e7bfa;color:#fff">#3e7bfa</div><div style="background:#f5c451;color:#111">#f5c451</div><div style="background:#101216;color:#aaa;border:1px solid #333">#101216</div></div></div>
+  <div class="pcard"><h3>Hazard</h3><p>Today's safety orange, sharper, with steel grey and caution yellow.</p><div class="sw"><div style="background:#ff8a1f;color:#111">#ff8a1f</div><div style="background:#9aa4b8;color:#111">#9aa4b8</div><div style="background:#ffd23f;color:#111">#ffd23f</div><div style="background:#121317;color:#aaa;border:1px solid #333">#121317</div></div></div>
+  <div class="pcard"><h3>Turf</h3><p>Field-carpet green, chalk white and a hi-vis lime.</p><div class="sw"><div style="background:#d7f04a;color:#111">#d7f04a</div><div style="background:#1f9d6b;color:#fff">#1f9d6b</div><div style="background:#ffffff;color:#111">#ffffff</div><div style="background:#0c1a14;color:#aaa;border:1px solid #333">#0c1a14</div></div></div>
+</div></div>
+<script>
+document.querySelectorAll('.pals button').forEach(b=>b.onclick=()=>{document.body.dataset.pal=b.dataset.p;document.querySelectorAll('.pals button').forEach(x=>x.classList.toggle('on',x===b));});
+</script>
+</body>
+</html>
