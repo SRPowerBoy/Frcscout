@@ -212,16 +212,13 @@ async function load(n) {
     if (old.length) profCache[n] = { ...(profCache[n] || {}), recent: [...(profCache[n]?.recent || []), ...old] };
   }
   const rr = p.rebuiltRanked?.modes || {};
-  // A new ranked season resets every ladder. Until a player places again, use their final rating from
-  // the season that just ended (frsim keeps it in history), so the ranked part of the score doesn't vanish.
-  const last = (p.rebuiltRanked?.history || []).slice().sort((a, b) => b.season - a.season)[0];
+  // Only the current ranked season counts: after a reset a player is unplaced until they place again,
+  // and last season's rating and rating history are dropped.
   const mode = (m, k) => {
     if (!m) return m;
     const o = { rank: m.rank, rating: m.rating, peakRank: m.peakRank, peakRating: m.peakRating,
       games: m.games, wins: m.wins, losses: m.losses, draws: m.draws, place: m.place,
-      placed: m.placed, bestStreak: m.bestStreak, elo: (m.elo || []).slice(-40) };
-    const h = last?.modes?.[k];
-    if (!m.placed && h?.finalRating != null && h.final) Object.assign(o, { rank: h.final, rating: h.finalRating, peakRating: h.peakRating ?? o.peakRating, place: h.place ?? null, placed: true, season: last.season });
+      placed: m.placed, bestStreak: m.bestStreak, elo: m.placed ? (m.elo || []).slice(-40) : [] };
     return o;
   };
   const st = p.stats?.rebuilt;

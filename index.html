@@ -12,22 +12,20 @@
    only on the thing that matters. Condensed sports type for headlines and numbers.
    Flat colour everywhere (no gradients); icons are Lucide SVGs, no emoji. */
 :root{
-  --bg:#09140f; --bg2:#0c1913; --panel:#0f1f18; --panel2:#14291f; --line:rgba(232,242,233,.09); --line2:rgba(232,242,233,.17); --chalk:#e8f2e9;
-  --text:#eef4ee; --mute:#94a99b; --dim:#5d7266;
-  --acc:#d7f04a; --acc2:#e8f98f; --accbg:rgba(215,240,74,.11); --ink:#0a1510;
-  --good:#3ccf8e; --bad:#ff6a5c; --blue:#5aa9ff; --red:#ff5f57; --violet:#b9a6ff; --gold:#f3c84b; --turf:#1f9d6b;
+  --bg:#0d1016; --bg2:#10141b; --panel:#141922; --panel2:#1a2030; --line:rgba(214,222,235,.08); --line2:rgba(214,222,235,.15); --chalk:#aab3c3;
+  --text:#e2e6ed; --mute:#8b94a6; --dim:#5d6678;
+  --acc:#5b8bd4; --acc2:#8eaee0; --accbg:rgba(91,139,212,.12); --ink:#0b0e14;
+  --good:#4fa87d; --bad:#c95a5c; --blue:#5b8bd4; --red:#c95a5c; --violet:#9d8fc9; --gold:#c9a95a; --turf:#3e5f93;
   --r:6px; --sans:Inter,system-ui,'Segoe UI',sans-serif; --mono:'JetBrains Mono',ui-monospace,Consolas,monospace; --cond:'Barlow Condensed','Arial Narrow',sans-serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
-/* mowing stripes, drawn as an SVG tile rather than a gradient */
-body{background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Crect width='120' height='240' fill='%230b1712'/%3E%3C/svg%3E") repeat}
 a{color:inherit}
 *{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:#24392e;border-radius:2px;border:2px solid transparent;background-clip:padding-box}
-::-webkit-scrollbar-thumb:hover{background-color:#335041}
+::-webkit-scrollbar-thumb{background:#252c3a;border-radius:2px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background-color:#323b4d}
 ::-webkit-scrollbar-corner{background:transparent}
 ::selection{background:var(--acc);color:var(--ink)}
 #app.enter>*{animation:rise .3s cubic-bezier(.2,.8,.2,1) both}
@@ -40,7 +38,7 @@ button{font:inherit;color:inherit}
 .wrap{max-width:1360px;margin:0 auto;padding:0 32px}
 
 /* header: a scorer's table */
-header{position:sticky;top:0;z-index:20;background:#07110c;border-bottom:2px solid var(--chalk)}
+header{position:sticky;top:0;z-index:20;background:#0a0d12;border-bottom:2px solid #2e3647}
 .hbar{display:flex;align-items:stretch;gap:22px;height:62px}
 .brand{display:flex;align-items:center;gap:12px;white-space:nowrap;flex:none}
 .brand>div:last-child{font:800 22px/1 var(--cond);letter-spacing:.6px;text-transform:uppercase}
@@ -102,7 +100,7 @@ section{padding:20px 0}
 .tbl th.sorted{color:var(--acc)}
 .tbl td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 .tbl tbody tr{cursor:pointer;transition:background .12s}
-.tbl tbody tr:hover td{background:rgba(215,240,74,.045)}
+.tbl tbody tr:hover td{background:rgba(91,139,212,.045)}
 .tablebox{background:var(--panel);border:1px solid var(--line2);border-radius:var(--r);overflow:auto;max-height:78vh}
 .mono{font-family:var(--mono);font-weight:500}
 .mute{color:var(--mute)} .dim{color:var(--dim)}
@@ -113,19 +111,19 @@ section{padding:20px 0}
 /* score chips: jersey numbers */
 .sc{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:26px;border-radius:3px;font:800 17px/1 var(--cond);padding:0 7px;letter-spacing:.3px}
 .t-elite{background:var(--acc);color:var(--ink)}
-.t-strong{background:#1f9d6b;color:#f2fff7}
-.t-solid{background:#1d3d5c;color:#cfe5ff}
-.t-dev{background:#322b52;color:#d9cfff}
-.t-low{background:#1b2a23;color:#9fb2a6}
+.t-strong{background:#34558a;color:#dbe6f7}
+.t-solid{background:#273349;color:#b8c6de}
+.t-dev{background:#2b2638;color:#c3b8d8}
+.t-low{background:#1b2029;color:#8b94a6}
 .tier{font:700 12px var(--cond);text-transform:uppercase;letter-spacing:1px}
-.tier.t-elite{color:var(--acc)} .tier.t-strong{color:var(--good)} .tier.t-solid{color:#8cc4ff} .tier.t-dev{color:var(--violet)} .tier.t-low{color:var(--dim)}
-.bar{height:6px;background:#1b2f25;border-radius:1px;overflow:hidden;min-width:70px}
+.tier.t-elite{color:var(--acc)} .tier.t-strong{color:#8eaee0} .tier.t-solid{color:#a7b3c7} .tier.t-dev{color:var(--violet)} .tier.t-low{color:var(--dim)}
+.bar{height:6px;background:#1e2533;border-radius:1px;overflow:hidden;min-width:70px}
 .bar i{display:block;height:100%;background:var(--acc)}
 .conf{display:inline-flex;gap:2px;vertical-align:middle}
-.conf i{width:4px;height:12px;border-radius:1px;background:#24392e}
+.conf i{width:4px;height:12px;border-radius:1px;background:#252c3a}
 .conf i.on{background:var(--good)}
 .rankb{font:600 11.5px var(--sans);padding:2px 7px;border-radius:3px;border:1px solid var(--line2);white-space:nowrap}
-.r-ein{color:var(--acc);border-color:rgba(215,240,74,.45)} .r-cha{color:var(--gold);border-color:rgba(243,200,75,.4)} .r-dia{color:#8fd8ff;border-color:rgba(143,216,255,.35)} .r-pla{color:#9fe3c5} .r-gol{color:#e6c870} .r-sil{color:#c4cad6} .r-oth{color:var(--mute)}
+.r-ein{color:var(--acc);border-color:rgba(91,139,212,.45)} .r-cha{color:var(--gold);border-color:rgba(201,169,90,.4)} .r-dia{color:#9ab8e0;border-color:rgba(154,184,224,.35)} .r-pla{color:#9cc7b0} .r-gol{color:#c9b176} .r-sil{color:#c4cad6} .r-oth{color:var(--mute)}
 .up{color:var(--good)} .down{color:var(--bad)}
 .star{cursor:pointer;color:var(--dim);background:none;border:0;padding:0 2px;display:inline-flex;align-items:center;font-size:15px}
 .star:hover{color:var(--text)}
@@ -151,11 +149,11 @@ section{padding:20px 0}
 .al .m .role{font-size:10.5px;color:var(--dim);margin-right:6px;font-family:var(--mono)}
 
 /* driver drawer */
-.scrim{position:fixed;inset:0;background:rgba(3,8,5,.7);opacity:0;pointer-events:none;transition:.2s;z-index:40}
+.scrim{position:fixed;inset:0;background:rgba(4,6,10,.7);opacity:0;pointer-events:none;transition:.2s;z-index:40}
 .scrim.on{opacity:1;pointer-events:auto}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(880px,100vw);background:var(--bg2);border-left:3px solid var(--acc);z-index:50;transform:translateX(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1);overflow:auto}
 .drawer.on{transform:none}
-.dh{padding:26px 30px 20px;border-bottom:2px solid var(--line2);background:#0a1611;position:relative}
+.dh{padding:26px 30px 20px;border-bottom:2px solid var(--line2);background:#10141b;position:relative}
 .dh .x{position:absolute;right:18px;top:18px;background:none;border:1px solid var(--line2);border-radius:4px;width:36px;height:36px;cursor:pointer;display:grid;place-items:center;color:var(--mute)}
 .dh .x:hover{color:var(--text);border-color:var(--chalk)}
 .dh h2{margin:0;font:800 38px/1 var(--cond);letter-spacing:.2px;display:flex;align-items:center;gap:10px;text-transform:none}
@@ -175,13 +173,13 @@ section{padding:20px 0}
 .mini{width:100%;border-collapse:collapse;font-size:12.5px}
 .mini th{text-align:left;color:var(--dim);font:700 12px var(--cond);text-transform:uppercase;letter-spacing:1px;padding:7px 8px;border-bottom:1.5px solid var(--line2)}
 .mini td{padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
-.mini tbody tr:hover td{background:rgba(215,240,74,.04)}
+.mini tbody tr:hover td{background:rgba(91,139,212,.04)}
 .mini td.num,.mini th.num{text-align:right}
 .wl{display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:3px;font:800 13px var(--cond)}
 .wl.W{background:var(--good);color:var(--ink)} .wl.L{background:var(--bad);color:var(--ink)} .wl.T{background:var(--panel2);color:var(--mute)}
 .al-r{color:var(--red)} .al-b{color:var(--blue)}
 .chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:3px 8px;border-radius:3px;border:1px solid var(--line2);color:var(--mute);white-space:nowrap}
-.chip.gold{color:var(--gold);border-color:rgba(243,200,75,.45)}
+.chip.gold{color:var(--gold);border-color:rgba(201,169,90,.45)}
 .chip.acc{color:var(--ink);background:var(--acc);border-color:var(--acc);font-weight:700}
 .lnk{cursor:pointer;border-bottom:1px dotted var(--dim)}
 .lnk:hover{color:var(--acc);border-color:var(--acc)}
@@ -202,7 +200,7 @@ section{padding:20px 0}
 .chart text{fill:var(--mute);font:11px var(--sans)}
 .chart text.lbl{fill:var(--text);font-weight:700}
 .chart .hit{fill:transparent}
-.chart g:hover>.hit{fill:rgba(232,242,233,.045)}
+.chart g:hover>.hit{fill:rgba(214,222,235,.045)}
 .chart [data-tip]{cursor:default}
 .chart circle[data-tip]:hover{stroke:#fff}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin:4px 0 8px}
@@ -210,7 +208,7 @@ section{padding:20px 0}
 .legend i{display:inline-block;width:14px;height:8px;border-radius:1px}
 .hbars{display:grid;gap:7px}
 .hb{display:grid;grid-template-columns:minmax(120px,180px) 1fr 64px;align-items:center;gap:10px;font-size:12.5px;padding:3px 4px;border-radius:3px}
-.hb:hover{background:rgba(232,242,233,.04)}
+.hb:hover{background:rgba(214,222,235,.04)}
 .hb .hl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hb .ht{height:8px;display:block}
 .hb .ht i{display:block;height:100%;border-radius:0 2px 2px 0}
@@ -218,7 +216,7 @@ section{padding:20px 0}
 .chartwrap{overflow-x:auto}
 .chartcap{font-size:12px;color:var(--dim);margin:10px 0 0;line-height:1.55}
 .rname{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
-.tip{position:fixed;pointer-events:none;background:#06100b;border:1px solid var(--chalk);border-left:3px solid var(--acc);padding:7px 11px;border-radius:3px;font-size:12px;line-height:1.5;z-index:60;display:none;white-space:pre-line;max-width:340px;color:var(--mute)}
+.tip{position:fixed;pointer-events:none;background:#0a0d12;border:1px solid var(--chalk);border-left:3px solid var(--acc);padding:7px 11px;border-radius:3px;font-size:12px;line-height:1.5;z-index:60;display:none;white-space:pre-line;max-width:340px;color:var(--mute)}
 .tip:first-line{font-weight:700;color:var(--text)}
 footer{padding:30px 0 50px;color:var(--dim);font-size:12px;border-top:2px solid var(--line2);margin-top:30px}
 
@@ -257,7 +255,7 @@ footer{padding:30px 0 50px;color:var(--dim);font-size:12px;border-top:2px solid 
 .rlab{font:700 11px var(--sans);letter-spacing:1.5px;text-transform:uppercase}
 .rbig{font:800 40px/1.02 var(--cond);letter-spacing:.2px;margin-top:4px}
 .rovr{display:inline-flex;align-items:center;gap:8px}
-.rbar{display:inline-block;width:60px;height:4px;border-radius:1px;background:#1b2f25;overflow:hidden}.rbar i{display:block;height:100%;background:var(--acc)}
+.rbar{display:inline-block;width:60px;height:4px;border-radius:1px;background:#1e2533;overflow:hidden}.rbar i{display:block;height:100%;background:var(--acc)}
 .cmptbl{width:100%;border-collapse:collapse;font-size:13px}
 .cmptbl td,.cmptbl th{padding:10px;border-bottom:1px solid var(--line);text-align:center}
 .cmptbl td:first-child,.cmptbl th:first-child{text-align:left;color:var(--mute);font-weight:500}
@@ -279,7 +277,7 @@ footer{padding:30px 0 50px;color:var(--dim);font-size:12px;border-top:2px solid 
 .btn{background:none;border:1px solid var(--line2);border-radius:4px;padding:7px 13px;cursor:pointer;font:700 13.5px var(--cond);letter-spacing:.8px;text-transform:uppercase;color:var(--text);display:inline-flex;align-items:center;gap:6px}
 .btn:hover{border-color:var(--acc);color:var(--acc)}
 .btn.sm{padding:4px 10px;font-size:12.5px}
-tr.me td{background:rgba(215,240,74,.09)!important}
+tr.me td{background:rgba(91,139,212,.09)!important}
 tr.me td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
 .youtag{font:800 11px var(--cond);letter-spacing:1.2px;color:var(--ink);background:var(--acc);border-radius:2px;padding:1px 5px;margin-left:7px;vertical-align:1px}
 .mebtn{display:inline-flex;align-items:center;gap:8px;background:none;border:1px solid var(--line2);border-radius:4px;padding:5px 12px 5px 5px;cursor:pointer;color:var(--text);font-weight:600;font-size:12.5px;white-space:nowrap}
@@ -287,7 +285,7 @@ tr.me td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
 .mebtn .av{width:24px;height:24px;border-radius:2px;background:var(--acc);display:grid;place-items:center;color:var(--ink);font:800 15px var(--cond)}
 .mebtn.unset .av{background:var(--panel2);color:var(--mute)}
 .toggle{display:inline-flex;align-items:center;gap:8px;cursor:pointer;color:var(--mute);font-size:12.5px;font-weight:600;user-select:none}
-.toggle i{width:32px;height:18px;border-radius:2px;background:#24392e;position:relative;transition:.15s}
+.toggle i{width:32px;height:18px;border-radius:2px;background:#252c3a;position:relative;transition:.15s}
 .toggle i:after{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;border-radius:1px;background:var(--mute);transition:.15s}
 .toggle.on{color:var(--text)} .toggle.on i{background:var(--acc)} .toggle.on i:after{left:17px;background:var(--ink)}
 .selbox{background:var(--bg2);border:1px solid var(--line2);border-radius:4px;padding:8px 10px;color:var(--text);font:inherit;outline:none}
@@ -310,7 +308,7 @@ tr.me td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
 </head>
 <body>
 <header><div class="wrap hbar">
-  <div class="brand"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0a1510" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20l4-9 5 4 5-11 4 16"/></svg></div>
+  <div class="brand"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0b0e14" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20l4-9 5 4 5-11 4 16"/></svg></div>
     <div>FRS Scout<small>FRS SIMULATOR · REBUILT</small></div></div>
   <nav id="nav"></nav>
   <div class="hright"><button class="mebtn" id="mebtn"></button><span class="pill" id="fresh"></span></div>
@@ -517,18 +515,36 @@ const ALLM = (() => {
   }
   return out.sort((a, b) => a.t - b.t);
 })();
-const PM = (() => {
+// Each driver's own bad games: a match where they did far worse than they normally do is left out of THEIR numbers
+// (match rating, adjusted scoring, Elo). "Far worse" = how they did vs what the model expected falls below their own
+// lower fence (Q1 − 1.5×IQR of their matches) and below expectation. Needs 12+ matches. Teammates and opponents keep
+// the match, and a low game that's normal for that driver isn't an outlier, so it stays.
+const fitPM = (skip) => {
   // Ridge regression on each match's margin per robot; each match weighted by its date, 1v1s 0.2×, event games 2×.
   const rows = ALLM.map((m) => [m.red, m.blue, (m.rs - m.bs) / ((m.red.length + m.blue.length) / 2), rw(m.t) * (Math.max(m.red.length, m.blue.length) === 1 ? 0.2 : 1) * (m.kind === "event" || m.kind === "comm" ? 2 : 1)]);
   const x = new Map(), byP = new Map(), cnt = new Map(), wsum = new Map();
   rows.forEach((r, i) => { r[0].forEach((p) => { if (!byP.has(p)) byP.set(p, []); byP.get(p).push([i, 1 / r[0].length]); }); r[1].forEach((p) => { if (!byP.has(p)) byP.set(p, []); byP.get(p).push([i, -1 / r[1].length]); }); });
-  byP.forEach((ri, p) => { x.set(p, 0); cnt.set(p, ri.length); wsum.set(p, ri.reduce((s, [i]) => s + rows[i][3], 0)); });
+  byP.forEach((ri, p) => { x.set(p, 0); cnt.set(p, ri.filter(([i]) => !skip?.get(i)?.has(p)).length); wsum.set(p, ri.reduce((s, [i]) => s + (skip?.get(i)?.has(p) ? 0 : rows[i][3]), 0)); });
   const pred = rows.map(() => 0);
   for (let it = 0; it < 25; it++) for (const [p, ri] of byP) {
     let num = 0, den = 3; const xp = x.get(p);
-    for (const [i, c] of ri) { const w = rows[i][3]; num += w * c * (rows[i][2] - (pred[i] - c * xp)); den += w * c * c; }
+    for (const [i, c] of ri) { if (skip?.get(i)?.has(p)) continue; const w = rows[i][3]; num += w * c * (rows[i][2] - (pred[i] - c * xp)); den += w * c * c; }
     const d = num / den - xp; if (d) { for (const [i, c] of ri) pred[i] += d * c; x.set(p, xp + d); }
   }
+  return { rows, pred, byP, x, cnt, wsum };
+};
+const OUTL = (() => {
+  const { rows, pred, byP } = fitPM(null), out = new Map(), nOut = new Map();
+  for (const [p, ri] of byP) {
+    if (ri.length < 12) continue;
+    const v = ri.map(([i, c]) => [i, Math.sign(c) * (rows[i][2] - pred[i])]), s = v.map((e) => e[1]).sort((a, b) => a - b);
+    const q = (f) => s[Math.floor(f * (s.length - 1))], fence = q(0.25) - 1.5 * (q(0.75) - q(0.25));
+    for (const [i, r] of v) if (r < fence && r < 0) { (out.get(i) || out.set(i, new Set()).get(i)).add(p); nOut.set(p, (nOut.get(p) || 0) + 1); }
+  }
+  out.n = nOut; return out;
+})();
+const PM = (() => {
+  const { x, cnt, wsum } = fitPM(OUTL);
   const out = {}; x.forEach((v, p) => (out[p] = { opr: v, n: cnt.get(p), w: wsum.get(p) })); return out;
 })();
 const ELO = (() => {
@@ -542,14 +558,17 @@ const ELO = (() => {
   for (let pass = 0; pass < 2; pass++) {
     R = new Map(); N = new Map();
     const start = (n) => (prev && prev.has(n) ? 1000 + 0.5 * (prev.get(n) - 1000) : 1000);
+    let mi = -1;
     for (const m of ALLM) {
+      mi++;
       if (m.rs === m.bs) continue;
+      const sk = OUTL.get(mi);
       const g = (n) => (R.has(n) ? R.get(n) : start(n));
       const ra = mean(m.red.map(g)), rb = mean(m.blue.map(g));
       const per = (m.rs - m.bs) / ((m.red.length + m.blue.length) / 2);
       const out = 0.5 * (m.rs > m.bs ? 1 : 0) + 0.5 * (0.5 + 0.5 * Math.tanh(per / 60));
       const d = 24 * (out - 1 / (1 + 10 ** ((rb - ra) / 400))) * (Math.max(m.red.length, m.blue.length) === 1 ? 0.25 : 1) * (m.kind === "event" || m.kind === "comm" ? 1.5 : 1);
-      for (const [ns, sg] of [[m.red, 1], [m.blue, -1]]) for (const n of ns) { const k = N.get(n) || 0; R.set(n, g(n) + sg * d * (1 + (prev ? 0.5 : 2) / (1 + k / 5))); N.set(n, k + 1); }
+      for (const [ns, sg] of [[m.red, 1], [m.blue, -1]]) for (const n of ns) { if (sk?.has(n)) continue; const k = N.get(n) || 0; R.set(n, g(n) + sg * d * (1 + (prev ? 0.5 : 2) / (1 + k / 5))); N.set(n, k + 1); }
     }
     prev = R;
   }
@@ -573,18 +592,18 @@ const LINEUP = (() => {
 })();
 const SCO = (() => {
   const rows = [];
-  for (const m of ALLM) {
-    const rb = LINEUP(m);
+  ALLM.forEach((m, mi) => {
+    const rb = LINEUP(m), sk = OUTL.get(mi);
     const w = rw(m.t) * (Math.max(m.red.length, m.blue.length) === 1 ? 0.2 : 1) * (m.kind === "event" || m.kind === "comm" ? 2 : 1);
-    for (const [mine, opp, y] of [[m.red, m.blue, m.rs], [m.blue, m.red, m.bs]]) rows.push({ mine, opp, bots: mine.map((n) => rb.get(n)).filter((t) => t != null), y, w, c: mine.length / opp.length });
-  }
+    for (const [mine, opp, y] of [[m.red, m.blue, m.rs], [m.blue, m.red, m.bs]]) rows.push({ sk, mine, opp, bots: mine.map((n) => rb.get(n)).filter((t) => t != null), y, w, c: mine.length / opp.length });
+  });
   const mu = rows.reduce((s, r) => s + r.w * (r.y / r.mine.length), 0) / rows.reduce((s, r) => s + r.w, 0);
   const off = new Map(), def = new Map(), rob = new Map(), pred = rows.map((r) => r.mine.length * mu);
   const byO = new Map(), byD = new Map(), byR = new Map(), push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
-  rows.forEach((r, i) => { r.mine.forEach((n) => push(byO, n, [i, 1])); r.opp.forEach((n) => push(byD, n, [i, -r.c])); r.bots.forEach((t) => push(byR, t, [i, 1])); });
-  const solve = (by, x, lam) => { for (const [k, ri] of by) { const xk = x.get(k) || 0; let num = 0, den = lam; for (const [i, c] of ri) { const w = rows[i].w; num += w * c * (rows[i].y - (pred[i] - c * xk)); den += w * c * c; } const nx = num / den, d = nx - xk; if (d) { for (const [i, c] of ri) pred[i] += c * d; x.set(k, nx); } } };
+  rows.forEach((r, i) => { r.mine.forEach((n) => push(byO, n, [i, 1, r.sk?.has(n)])); r.opp.forEach((n) => push(byD, n, [i, -r.c])); r.bots.forEach((t) => push(byR, t, [i, 1])); });
+  const solve = (by, x, lam) => { for (const [k, ri] of by) { const xk = x.get(k) || 0; let num = 0, den = lam; for (const [i, c, s] of ri) { if (s) continue; const w = rows[i].w; num += w * c * (rows[i].y - (pred[i] - c * xk)); den += w * c * c; } const nx = num / den, d = nx - xk; if (d) { for (const [i, c] of ri) pred[i] += c * d; x.set(k, nx); } } };
   for (let it = 0; it < 20; it++) { solve(byR, rob, 30); solve(byO, off, 3); solve(byD, def, 10); }
-  const n = new Map(), wsum = new Map(); byO.forEach((ri, k) => { n.set(k, ri.length); wsum.set(k, ri.reduce((s, [i]) => s + rows[i].w, 0)); });
+  const n = new Map(), wsum = new Map(); byO.forEach((ri, k) => { n.set(k, ri.filter((e) => !e[2]).length); wsum.set(k, ri.reduce((s, [i, , sk]) => s + (sk ? 0 : rows[i].w), 0)); });
   return { mu, off, def, rob, n, wsum };
 })();
 
@@ -625,7 +644,9 @@ function build(n) {
   for (const e of H.events) if (e.avgOwn != null && e.played) { const w = e.played * rw(e.h.date); ownW += w; ownS += w * e.avgOwn; offPlayed += e.played; offSum += e.avgOwn * e.played; }
   const own = ownW ? ownS / ownW : null, ownN = offPlayed;
   // Ranked ladder
-  const r3 = p.ranked?.["3v3"], r2 = p.ranked?.["2v2"], r1 = p.ranked?.["1v1"];
+  // Current ranked season only: a rating carried over from last season counts as unplaced.
+  const cur = (m) => (m && (m.season || !m.placed) ? { ...m, placed: false, rating: null, rank: null, season: undefined, elo: [] } : m);
+  const r3 = cur(p.ranked?.["3v3"]), r2 = cur(p.ranked?.["2v2"]), r1 = cur(p.ranked?.["1v1"]);
   // Blend the ladders: 3v3 counts most, 2v2 a bit less, 1v1 much less (and its rating is scaled down),
   // each also weighted by how many games back it up.
   let rating = null, ratingSrc = null;
@@ -679,7 +700,7 @@ function build(n) {
     own, ownN, rating, ratingSrc, r1, r2, r3, winRate, results, form, exp, opr: o?.opr ?? null, oprN: o?.n || 0, oprW: o?.w || 0, pts: op?.opr ?? null, ptsN: op?.n || 0, ptsW: op?.w || 0, elo: ELO.R.get(n) ?? null, eloN: ELO.N.get(n) || 0, sco: SCO.off.get(n) ?? null, scoN: SCO.n.get(n) || 0, scoDef: SCO.def.get(n) ?? null,
     eventsN: H.events.length, cEventsN: H.cEvents.length, evTotal, qualsN: H.quals.length, playoffsN: H.playoffs.length,
     bestRank: H.events.length ? H.events.reduce((b, e) => (e.rank / e.of < b.rank / b.of ? e : b)) : null,
-    wins, fins, trend, rkGames: rk[0], games, hours: st.hours || 0, seen,
+    wins, fins, trend, outN: OUTL.n.get(n) || 0, rkGames: rk[0], games, hours: st.hours || 0, seen,
     recordQ: [qW, qL], recordP: [pW, pL], recordC: [cW, cL], recordR: [rk[1], rk[2]], recordAll: [qW + pW + cW + rk[1] + st.multi[1], qL + pL + cL + rk[2] + st.multi[2]],
   };
 }
@@ -687,23 +708,23 @@ const ALL = [...allNames].map(build);
 // Weights fitted by backtesting ~52,000 matches (each predicted only from earlier data) plus the Corgi Cup.
 // Win rate and form showed no extra predictive value on top of the rest, so they're displayed but weighted 0.
 let SC = null;
-// Mostly how you play match by match: 81%. The biggest parts (adjusted scoring, match rating) take your teammates
-// out, so being carried doesn't lift you. Ranked ladder rank only 4%. Backtest (11.5k later team matches): 74.1% of
-// winners vs 75.0% for the old rank-heavy mix, and that test flatters ranked ratings (read today, after those matches).
-const W = { exp: 0.15, rating: 0.04, opr: 0.27, sco: 0.27, elo: 0.17, results: 0.10, own: 0, win: 0, form: 0 };
+// How you play match by match: 85%. The biggest parts (adjusted scoring, match rating) take your teammates out, so
+// being carried doesn't lift you. Ranked ladder rank: 0% for now. Ranked season 3 just reset every ladder, and last
+// season's ratings are dropped; it's shown on profiles once people place, but not scored.
+const W = { exp: 0.15, rating: 0, opr: 0.29, sco: 0.29, elo: 0.17, results: 0.10, own: 0, win: 0, form: 0 };
 (function score() {
   const vals = (k) => ALL.filter((f) => f[k] != null).map((f) => f[k]);
   const ownPrior = quant(vals("own"), 0.3), K = 8, ratPrior = quant(vals("rating"), 0.15), oprPrior = quant(vals("opr"), 0.3), resPrior = quant(vals("results"), 0.25), formPrior = quant(vals("form"), 0.4), scoPrior = quant(vals("sco"), 0.3), eloPrior = quant(vals("elo"), 0.3);
   ALL.forEach((f) => {
     f.m = {
       own: f.own != null ? (f.own * f.ownN + ownPrior * K) / (f.ownN + K) : ownPrior * 0.95,
-      rating: f.rating ?? ratPrior, opr: f.opr ?? oprPrior, results: f.results ?? resPrior * 0.9,
+      rating: f.rating ?? ratPrior ?? 0, opr: f.opr ?? oprPrior, results: f.results ?? resPrior * 0.9,
       win: f.winRate, form: f.form ?? formPrior, exp: f.exp, elo: f.elo ?? eloPrior, sco: f.sco ?? scoPrior,
     };
   });
   const st = {}; for (const k in W) { const a = ALL.map((f) => f.m[k]); st[k] = { m: mean(a), s: sd(a), sorted: [...a].sort((x, y) => x - y) }; }
   const pcOf = (arr, v) => { let lo = 0, hi = arr.length; while (lo < hi) { const mid = (lo + hi) >> 1; arr[mid] < v ? (lo = mid + 1) : (hi = mid); } return lo / Math.max(1, arr.length - 1); };
-  ALL.forEach((f) => { f.pc = {}; f.comp = 0; for (const k in W) { f.comp += W[k] * (f.m[k] - st[k].m) / st[k].s; f.pc[k] = pcOf(st[k].sorted, f.m[k]); } });
+  ALL.forEach((f) => { f.pc = {}; f.comp = 0; for (const k in W) { if (W[k] && st[k].s) f.comp += W[k] * (f.m[k] - st[k].m) / st[k].s; f.pc[k] = pcOf(st[k].sorted, f.m[k]); } });
   // 50 = the median driver, 99 = the best, 1 = the lowest; straight lines in between.
   const cs = ALL.map((f) => f.comp).sort((a, b) => a - b), cmed = cs[Math.floor(cs.length / 2)], cmax = cs[cs.length - 1], cmin = cs[0];
   SC = { st, cmed, cmax, cmin };
@@ -1034,8 +1055,8 @@ function meAnalysis(f) {
    Small SVG charts, all hoverable through the shared #tip (data-tip, newlines allowed).
    Colours: brand orange for "the thing" and a neutral grey for comparison; up to 4 drivers use SER,
    a CVD-checked categorical order. Win/loss marks are always paired with W/L text in their tips. */
-const CC = { acc: "#d7f04a", acc2: "#e8f98f", grid: "#18302a", axis: "#2c4638", ref: "#5d7266", good: "#3ccf8e", bad: "#ff6a5c", text: "#e8ebf2" };
-const SER = ["#338ced", "#e76624", "#00a888", "#d28e05"];
+const CC = { acc: "#5b8bd4", acc2: "#8eaee0", grid: "#1f2738", axis: "#2c3546", ref: "#6b7385", good: "#4fa87d", bad: "#c95a5c", text: "#e2e6ed" };
+const SER = ["#5b8bd4", "#c95a5c", "#2fa396", "#b8954a"]; // alliance blue, alliance red, teal, gold: validated for colour-blind separation on the dark panel
 const svgOpen = (w, h, extra = "") => `<svg class="chart" viewBox="0 0 ${w} ${h}" width="100%" ${extra}>`;
 const tipA = (s) => esc(String(s)).replace(/\n/g, "&#10;");
 const nice = (span, n = 5) => { const raw = span / n, p = 10 ** Math.floor(Math.log10(raw || 1)), m = raw / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; };
@@ -1070,7 +1091,7 @@ function weekHeat(times) {
   const hr = (h) => (h % 12 || 12) + (h < 12 ? " AM" : " PM");
   let best = [0, 0]; g.forEach((r, d) => r.forEach((v, h) => { if (v > g[best[0]][best[1]]) best = [d, h]; }));
   return `<div class="chartwrap">${svgOpen(Wd, Ht, 'style="min-width:720px"')}
-    ${g.map((r, d) => `<text x="${PL - 6}" y="${PT + d * ch + ch / 2 + 4}" text-anchor="end">${days[d]}</text>` + r.map((v, h) => `<rect x="${(PL + h * cw + 1).toFixed(1)}" y="${PT + d * ch + 1}" width="${(cw - 2).toFixed(1)}" height="${ch - 2}" rx="3" fill="${v ? CC.acc : "#14291f"}" fill-opacity="${v ? (0.1 + 0.9 * Math.sqrt(v / max)).toFixed(2) : 1}" data-tip="${tipA(`${days[d]} ${hr(h)}\n${fmt(v)} matches`)}"/>`).join("")).join("")}
+    ${g.map((r, d) => `<text x="${PL - 6}" y="${PT + d * ch + ch / 2 + 4}" text-anchor="end">${days[d]}</text>` + r.map((v, h) => `<rect x="${(PL + h * cw + 1).toFixed(1)}" y="${PT + d * ch + 1}" width="${(cw - 2).toFixed(1)}" height="${ch - 2}" rx="3" fill="${v ? CC.acc : "#1a2030"}" fill-opacity="${v ? (0.1 + 0.9 * Math.sqrt(v / max)).toFixed(2) : 1}" data-tip="${tipA(`${days[d]} ${hr(h)}\n${fmt(v)} matches`)}"/>`).join("")).join("")}
     ${[0, 6, 12, 18].map((h) => `<text x="${PL + h * cw + 2}" y="${PT + 7 * ch + 14}">${hr(h)}</text>`).join("")}
     <text x="${Wd - 4}" y="${PT + 7 * ch + 30}" text-anchor="end">busiest: ${days[best[0]]} ${hr(best[1])} · your local time</text>
     <text x="${PL}" y="${PT + 7 * ch + 30}">fewer</text>${[0.15, 0.35, 0.6, 1].map((o, i) => `<rect x="${PL + 38 + i * 16}" y="${PT + 7 * ch + 21}" width="13" height="11" rx="2" fill="${CC.acc}" fill-opacity="${o}"/>`).join("")}<text x="${PL + 42 + 4 * 16}" y="${PT + 7 * ch + 30}">more</text>
@@ -1088,7 +1109,7 @@ function radarChart(axes, series, { size = 300 } = {}) {
     ${[[0.5, "top 50%"], [0.9, "top 10%"], [0.99, "top 1%"], [1, ""]].map(([p, l]) => `<polygon points="${poly(new Array(n).fill(p === 1 ? 1 : RT(p)), true)}" fill="none" stroke="${p === 0.5 ? CC.axis : CC.grid}" ${p === 0.5 ? 'stroke-dasharray="3 3"' : ""}/>${l ? `<text x="${cx + 4}" y="${cy - R * RT(p) + 11}" style="font-size:9.5px;fill:#5d6478">${l}</text>` : ""}`).join("")}
     ${axes.map((a, i) => { const [x, y] = P(i, 1), [lx, ly] = P(i, 1.13); return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${CC.grid}"/><text x="${lx}" y="${ly + 4}" text-anchor="${Math.abs(lx - cx) < 8 ? "middle" : lx > cx ? "start" : "end"}">${esc(a)}</text>`; }).join("")}
     ${series.map((s) => `<polygon points="${poly(s.vals)}" fill="${s.color}" fill-opacity="${s.ref ? 0 : 0.16}" stroke="${s.color}" stroke-width="2" ${s.ref ? 'stroke-dasharray="5 4"' : ""} stroke-linejoin="round"/>`).join("")}
-    ${series.filter((s) => !s.ref).map((s) => s.vals.map((v, i) => { const [x, y] = P(i, Math.max(0.03, RT(v))); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="${s.color}" stroke="#0f1f18" stroke-width="2" data-tip="${tipA(`${s.name} · ${axes[i]}\np${Math.round(v * 100)} (${series.filter((o) => o !== s).map((o) => `${o.name} p${Math.round(o.vals[i] * 100)}`).join(", ")})`)}"/>`; }).join("")).join("")}
+    ${series.filter((s) => !s.ref).map((s) => s.vals.map((v, i) => { const [x, y] = P(i, Math.max(0.03, RT(v))); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="${s.color}" stroke="#141922" stroke-width="2" data-tip="${tipA(`${s.name} · ${axes[i]}\np${Math.round(v * 100)} (${series.filter((o) => o !== s).map((o) => `${o.name} p${Math.round(o.vals[i] * 100)}`).join(", ")})`)}"/>`; }).join("")).join("")}
   </svg>`;
 }
 const legend = (items) => `<div class="legend">${items.map(([c, l, dash]) => `<span><i style="${dash ? `background:none;border-top:2px dashed ${c};height:0` : `background:${c}`}"></i>${l}</span>`).join("")}</div>`;
@@ -1106,7 +1127,7 @@ function formChart(pts, { k = 5, unit = "pts" } = {}) {
     ${ticks(lo, hi, 4).map((v) => `<line x1="${PL}" x2="${Wd - PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === 0 ? CC.axis : CC.grid}"/><text x="${PL - 6}" y="${Y(v) + 4}" text-anchor="end">${v > 0 ? "+" : ""}${fmt(v)}</text>`).join("")}
     <text x="${Wd - PR}" y="${Y(0) - 5}" text-anchor="end">your normal</text>
     <path d="${line}" fill="none" stroke="${CC.acc}" stroke-width="2.2" stroke-linejoin="round"/>
-    ${pts.map((p, i) => `<g data-tip="${tipA(p.tip + `\n${k}-game average ${signed(Math.round(roll[i]))} ${unit}`)}"><rect class="hit" x="${(X(i) - cw / 2).toFixed(1)}" y="${PT}" width="${cw.toFixed(1)}" height="${Ht - PT - PB}"/><circle cx="${X(i).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4" fill="${p.win === 1 ? CC.good : p.win === 0 ? CC.bad : CC.ref}" fill-opacity=".9" stroke="#0f1f18" stroke-width="1.5"/></g>`).join("")}
+    ${pts.map((p, i) => `<g data-tip="${tipA(p.tip + `\n${k}-game average ${signed(Math.round(roll[i]))} ${unit}`)}"><rect class="hit" x="${(X(i) - cw / 2).toFixed(1)}" y="${PT}" width="${cw.toFixed(1)}" height="${Ht - PT - PB}"/><circle cx="${X(i).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4" fill="${p.win === 1 ? CC.good : p.win === 0 ? CC.bad : CC.ref}" fill-opacity=".9" stroke="#141922" stroke-width="1.5"/></g>`).join("")}
     <text x="${PL}" y="${Ht - 4}">oldest</text><text x="${Wd - PR}" y="${Ht - 4}" text-anchor="end">newest</text>
   </svg></div>`;
 }
@@ -1133,7 +1154,7 @@ function forestChart(rows, { unit = "pts", zeroLabel = "average" } = {}) {
     ${rows.map((r, i) => { const y = PT + i * rh + rh / 2; return `<g data-tip="${tipA(r.tip)}" ${r.open != null ? `data-robopen="${r.open}" style="cursor:pointer"` : ""}><rect class="hit" x="0" y="${y - rh / 2}" width="${Wd}" height="${rh}"/>
       <text x="${PL - 12}" y="${y + 4}" text-anchor="end" class="${r.hl ? "lbl" : ""}">${esc(r.label)}</text>
       <line x1="${X(r.v - r.ci)}" x2="${X(r.v + r.ci)}" y1="${y}" y2="${y}" stroke="${r.v >= 0 ? CC.acc : CC.ref}" stroke-width="2" stroke-linecap="round" stroke-opacity=".55"/>
-      <circle cx="${X(r.v)}" cy="${y}" r="${r.hl ? 6 : 5}" fill="${r.v >= 0 ? CC.acc : CC.ref}" stroke="#0f1f18" stroke-width="2"/></g>`; }).join("")}
+      <circle cx="${X(r.v)}" cy="${y}" r="${r.hl ? 6 : 5}" fill="${r.v >= 0 ? CC.acc : CC.ref}" stroke="#141922" stroke-width="2"/></g>`; }).join("")}
   </svg>`;
 }
 
@@ -1272,7 +1293,7 @@ function vMe() {
   } else if (EV) evBlock = `<div class="empty" style="padding:20px">You're not entered in ${esc(titleCase(cleanName(EV.name)))}. Pick another event at the top of the Overview tab to see where you'd stand.</div>`;
   return `<div class="hero"><div><h1>Your <span>scouting report</span></h1><p>${esc(f.name)}: how you rank against every REBUILT driver, and in the event you're scouting.</p></div></div>
   <div class="card"><div class="mehero">
-    <div class="ring" style="width:110px;height:110px"><svg width="110" height="110"><circle cx="55" cy="55" r="48" stroke="#1b2f25" stroke-width="9" fill="none"/><circle cx="55" cy="55" r="48" stroke="#d7f04a" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="${(2 * Math.PI * 48 * f.score) / 100} ${2 * Math.PI * 48}"/></svg><div class="n"><div>${f.score}<small>scout</small></div></div></div>
+    <div class="ring" style="width:110px;height:110px"><svg width="110" height="110"><circle cx="55" cy="55" r="48" stroke="#1e2533" stroke-width="9" fill="none"/><circle cx="55" cy="55" r="48" stroke="#5b8bd4" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="${(2 * Math.PI * 48 * f.score) / 100} ${2 * Math.PI * 48}"/></svg><div class="n"><div>${f.score}<small>scout</small></div></div></div>
     <div><div style="font-size:26px;font-weight:800;letter-spacing:-.5px">${esc(f.name)}${teamTag(f.team)}</div>
       <div class="meta" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><span class="sc ${tc}" style="height:22px;font-size:11px">${tn.toUpperCase()}</span>${f.region ? `<span class="chip">${esc(f.region)} · #${reg.indexOf(f) + 1} of ${reg.length}</span>` : ""}${rankBadge(f.r3, "3v3")}${rankBadge(f.r2, "2v2")}${rankBadge(f.r1, "1v1")}</div>
       <div class="meta" style="display:flex;gap:8px;margin-top:12px"><button class="btn sm" data-p="${esc(f.name)}">Full profile & every match</button><button class="btn sm" data-cmpadd="${esc(f.name)}">+ Compare</button><button class="btn sm" data-meclear>Not you?</button></div></div>
@@ -1445,15 +1466,15 @@ function scatter() {
   const xs = pts.map((f) => f.rating), ys = pts.map((f) => f.own);
   const x0 = Math.min(...xs) - 50, x1 = Math.max(...xs) + 50, y0 = Math.min(...ys) - 20, y1 = Math.max(...ys) + 20;
   const X = (v) => P + ((v - x0) / (x1 - x0)) * (Wd - P - 8), Y = (v) => Ht - P + 8 - ((v - y0) / (y1 - y0)) * (Ht - P - 8);
-  const col = (s) => (s >= 80 ? "#d7f04a" : s >= 66 ? "#3ccf8e" : s >= 52 ? "#5aa9ff" : s >= 38 ? "#b9a6ff" : "#5d7266");
+  const col = (s) => (s >= 80 ? "#5b8bd4" : s >= 66 ? "#4fa87d" : s >= 52 ? "#5aa9ff" : s >= 38 ? "#9d8fc9" : "#6b7385");
   const step = (lo, hi) => { const r = hi - lo, s = r > 1600 ? 500 : r > 600 ? 250 : r > 250 ? 100 : 50; const o = []; for (let v = Math.ceil(lo / s) * s; v < hi; v += s) o.push(v); return o; };
   return `<svg class="chart" viewBox="0 0 ${Wd} ${Ht}" width="100%">
-    ${step(x0, x1).map((v) => `<line x1="${X(v)}" x2="${X(v)}" y1="8" y2="${Ht - P + 8}" stroke="#1b2f25"/><text x="${X(v)}" y="${Ht - 10}" text-anchor="middle">${v}</text>`).join("")}
-    ${step(y0, y1).map((v) => `<line x1="${P}" x2="${Wd - 8}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1b2f25"/><text x="${P - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
-    ${pts.map((f) => `<circle cx="${X(f.rating).toFixed(1)}" cy="${Y(f.own).toFixed(1)}" r="${f.score >= 80 ? 5 : 3.6}" fill="${col(f.score)}" fill-opacity=".85" stroke="#09140f" data-p="${esc(f.name)}" data-tip="${tipA(`${f.name}\nScout ${f.score} · ${Math.round(f.own)} pts/match · rating ${Math.round(f.rating)}`)}" style="cursor:pointer"/>`).join("")}
+    ${step(x0, x1).map((v) => `<line x1="${X(v)}" x2="${X(v)}" y1="8" y2="${Ht - P + 8}" stroke="#1e2533"/><text x="${X(v)}" y="${Ht - 10}" text-anchor="middle">${v}</text>`).join("")}
+    ${step(y0, y1).map((v) => `<line x1="${P}" x2="${Wd - 8}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1e2533"/><text x="${P - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
+    ${pts.map((f) => `<circle cx="${X(f.rating).toFixed(1)}" cy="${Y(f.own).toFixed(1)}" r="${f.score >= 80 ? 5 : 3.6}" fill="${col(f.score)}" fill-opacity=".85" stroke="#0d1016" data-p="${esc(f.name)}" data-tip="${tipA(`${f.name}\nScout ${f.score} · ${Math.round(f.own)} pts/match · rating ${Math.round(f.rating)}`)}" style="cursor:pointer"/>`).join("")}
     ${(() => { const m = meF(); return m && pts.includes(m) ? `<circle cx="${X(m.rating).toFixed(1)}" cy="${Y(m.own).toFixed(1)}" r="9" fill="none" stroke="#fff" stroke-width="2" pointer-events="none"/><text x="${X(m.rating) + 12}" y="${Y(m.own) + 4}" class="lbl">You</text>` : ""; })()}
     <text x="${Wd - 8}" y="${Ht - 22}" text-anchor="end">ranked rating →</text><text x="${P + 4}" y="18">own pts/match ↑</text>
-  </svg>${legend([["#d7f04a", "Elite 80+"], ["#3ccf8e", "Strong"], ["#5aa9ff", "Solid"], ["#b9a6ff", "Developing"], ["#5d7266", "Unproven"]])}`;
+  </svg>${legend([["#5b8bd4", "Elite 80+"], ["#4fa87d", "Strong"], ["#5aa9ff", "Solid"], ["#9d8fc9", "Developing"], ["#6b7385", "Unproven"]])}`;
 }
 function divisionStrip() {
   const info = groups();
@@ -1741,9 +1762,9 @@ function rwChart() {
   const Wd = 520, Ht = 150, P = 34, X = (d) => P + (d / 60) * (Wd - P - 10), Y = (w) => Ht - 24 - w * (Ht - 40);
   const pts = Array.from({ length: 61 }, (_, d) => `${d ? "L" : "M"}${X(d).toFixed(1)},${Y(rw(NOW - d * DAY)).toFixed(1)}`).join("");
   return `<svg class="chart" viewBox="0 0 ${Wd} ${Ht}" width="100%" style="max-width:520px;margin:4px 0 12px">
-    ${[0, 0.5, 1].map((w) => `<line x1="${P}" x2="${Wd - 10}" y1="${Y(w)}" y2="${Y(w)}" stroke="#1b2f25"/><text x="${P - 6}" y="${Y(w) + 4}" text-anchor="end">${w}</text>`).join("")}
+    ${[0, 0.5, 1].map((w) => `<line x1="${P}" x2="${Wd - 10}" y1="${Y(w)}" y2="${Y(w)}" stroke="#1e2533"/><text x="${P - 6}" y="${Y(w) + 4}" text-anchor="end">${w}</text>`).join("")}
     ${[0, 15, 30, 45, 60].map((d) => `<text x="${X(d)}" y="${Ht - 6}" text-anchor="middle">${d}d</text>`).join("")}
-    <path d="${pts}" fill="none" stroke="#d7f04a" stroke-width="2.5"/><circle cx="${X(30)}" cy="${Y(0.1)}" r="4" fill="#d7f04a"/><text x="${X(30) + 8}" y="${Y(0.1) - 8}" style="fill:#e8f98f">1/10 from 30 days on</text></svg>`;
+    <path d="${pts}" fill="none" stroke="#5b8bd4" stroke-width="2.5"/><circle cx="${X(30)}" cy="${Y(0.1)}" r="4" fill="#5b8bd4"/><text x="${X(30) + 8}" y="${Y(0.1) - 8}" style="fill:#8eaee0">1/10 from 30 days on</text></svg>`;
 }
 const rstars = new Set(JSON.parse(localStorage.getItem("scout-robot-stars") || "[]"));
 let ROBOPEN = null, ROBSORT = localStorage.getItem("scout-robsort") || "score", ROBSCOPE = localStorage.getItem("scout-robscope") || "all", ROBALLOWED = true;
@@ -1895,7 +1916,7 @@ function robotMap() {
     ${ticks(y0, y1, 5).map((v) => `<line x1="${PL}" x2="${Wd - PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === 60 ? CC.axis : CC.grid}" ${v === 60 ? 'stroke-dasharray="4 3"' : ""}/><text x="${PL - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
     ${[0.01, 0.05, 0.1, 0.2, 0.4].filter((v) => v < x1).map((v) => `<line x1="${X(v)}" x2="${X(v)}" y1="${PT}" y2="${Ht - PB}" stroke="${CC.grid}"/><text x="${X(v)}" y="${Ht - PB + 14}" text-anchor="middle">${v * 100}%</text>`).join("")}
     <text x="${Wd - PR}" y="${Ht - 3}" text-anchor="end">share of games this week →</text><text x="${PL + 4}" y="${PT + 10}">robot score ↑</text>
-    ${rs.map((r) => `<g data-tip="${tipA(`${r.team} ${robotName(r.team)}\nRobot score ${r.rscore} · ${(r.use7 * 100).toFixed(1)}% of games this week`)}" data-robopen="${r.team}" style="cursor:pointer"><circle cx="${X(r.use7).toFixed(1)}" cy="${Y(r.rscore).toFixed(1)}" r="6" fill="${r.rscore >= 60 ? CC.acc : CC.ref}" fill-opacity=".85" stroke="#0f1f18" stroke-width="2"/>${top.has(r.team) ? `<text x="${X(r.use7) + 9}" y="${Y(r.rscore) + 4}" class="${r.rscore >= 70 ? "lbl" : ""}">${r.team}</text>` : ""}</g>`).join("")}
+    ${rs.map((r) => `<g data-tip="${tipA(`${r.team} ${robotName(r.team)}\nRobot score ${r.rscore} · ${(r.use7 * 100).toFixed(1)}% of games this week`)}" data-robopen="${r.team}" style="cursor:pointer"><circle cx="${X(r.use7).toFixed(1)}" cy="${Y(r.rscore).toFixed(1)}" r="6" fill="${r.rscore >= 60 ? CC.acc : CC.ref}" fill-opacity=".85" stroke="#141922" stroke-width="2"/>${top.has(r.team) ? `<text x="${X(r.use7) + 9}" y="${Y(r.rscore) + 4}" class="${r.rscore >= 70 ? "lbl" : ""}">${r.team}</text>` : ""}</g>`).join("")}
   </svg>`;
 }
 function vRobots() {
@@ -1917,7 +1938,7 @@ function vMethod() {
     <div class="card"><h3>Notes</h3><div class="note">
       <p>Every driver is scored on <b>one scale</b> against all ${fmt(ALL.length)} REBUILT drivers we found (everyone in any event, plus everyone they've played with or against recently), so a score means the same thing in every event. <b>50 is the median driver and 99 is the very best</b>, with straight-line steps in between. Tiers: Elite 80+, Strong 66+, Solid 52+, Developing 38+, Unproven below.</p>
       <p><b>Recent results count most.</b> A match or event from today counts fully, and its weight drops in a straight line to 1/10 at 30 days old. Anything older than a month counts 1/10 as much as something from today. This applies to every match, every tournament and event scoring. Lifetime averages aren't used in the score.</p>${rwChart()}
-      <p><b>How the weights were chosen:</b> the score is built mostly on how you actually play in each match (adjusted scoring, match rating, Elo and event results, 81% together). Adjusted scoring and match rating, the two biggest parts, take your teammates out, so getting carried doesn&#39;t push you up. Ranked ladder rank counts only 4%. We replayed later matches, predicting each one using only earlier data: this mix picks 74.1% of team-match winners, within a point of a rank-heavy mix. The scout score picks the winner of ${pct(XM.acc)} of past official quals. Win rate and recent form didn't add anything on top of the other stats, so they're shown but not counted.</p>
+      <p><b>How the weights were chosen:</b> the score is built mostly on how you actually play in each match (adjusted scoring, match rating, Elo and event results, 85% together). Adjusted scoring and match rating, the two biggest parts, take your teammates out, so getting carried doesn&#39;t push you up. Ranked ladder rank counts 0% right now: frsim started ranked season 3, which reset every ladder, and last season&#39;s ratings are dropped. Each driver&#39;s own bad games (a match far below what they normally do, by their own standard) are left out of their match numbers; a low game that&#39;s normal for them still counts. The scout score picks the winner of ${pct(XM.acc)} of past official quals. Win rate and recent form didn't add anything on top of the other stats, so they're shown but not counted.</p>
       <p>Drivers with no official event history get a below-median prior for scoring and OPR, so the score stays conservative until they prove it. The <b>Data</b> bars show how much evidence is behind each number.</p>
       <p><b>xPts</b> (expected points added to an alliance) gives predicted scores and alliance totals. Win chances come from the scout score, which predicts winners much better.</p>
       <p><b>Sources:</b> ${OFFICIAL_H.filter((h) => !h.finals).length} official REBUILT divisions (${[...new Set(OFFICIAL_H.map((h) => shortEv(h)))].map(titleCase).join(", ")}) with every qual, playoff and finals game, ${D.history.filter((h) => h.community).length} finished community events, and each driver's public frsim.com profile (lifetime match totals, ranked ladders, awards, latest 20 matches).</p>
@@ -1931,17 +1952,17 @@ function openDriver(n) {
   const f = byName[curName(n)]; if (!f) return;
   const p = f.p, H = f.H;
   const [tn, tc] = tierOf(f.score);
-  const C = 2 * Math.PI * 42, col = { "t-elite": "#d7f04a", "t-strong": "#3ccf8e", "t-solid": "#5aa9ff", "t-dev": "#b9a6ff", "t-low": "#5d7266" }[tc];
+  const C = 2 * Math.PI * 42, col = { "t-elite": "#5b8bd4", "t-strong": "#4fa87d", "t-solid": "#5aa9ff", "t-dev": "#9d8fc9", "t-low": "#6b7385" }[tc];
   const metric = (k, label, val) => `<div class="mrow"><div class="l"><span>${label}</span><span class="mono">${val} <span class="dim">· p${Math.round(f.pc[k] * 100)}</span></span></div><div class="bar"><i style="width:${Math.max(3, f.pc[k] * 100)}%"></i></div></div>`;
   const form = H.quals.slice().sort((a, b) => a.q.at - b.q.at).slice(-40);
   const inField = EV && field.includes(f);
   const dr = $("#drawer");
   dr.innerHTML = `<div class="dh"><button class="x" id="dx" title="Close">${ic("x", 18)}</button>
-    <div class="dtop"><div class="ring"><svg width="96" height="96"><circle cx="48" cy="48" r="42" stroke="#1b2f25" stroke-width="8" fill="none"/><circle cx="48" cy="48" r="42" stroke="${col}" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="${(C * f.score) / 100} ${C}"/></svg><div class="n"><div>${f.score}<small>scout</small></div></div></div>
+    <div class="dtop"><div class="ring"><svg width="96" height="96"><circle cx="48" cy="48" r="42" stroke="#1e2533" stroke-width="8" fill="none"/><circle cx="48" cy="48" r="42" stroke="${col}" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="${(C * f.score) / 100} ${C}"/></svg><div class="n"><div>${f.score}<small>scout</small></div></div></div>
     <div><h2>${esc(f.name)} ${teamTag(f.team)} ${starBtn(f.name)}</h2>${oldNames(f.name).length ? `<div class="mute" style="font-size:12.5px;margin:-2px 0 4px">Formerly ${oldNames(f.name).map(esc).join(", ")}</div>` : ""}
       <div class="meta"><span class="sc ${tc}" style="height:22px;font-size:11px">${tn.toUpperCase()}</span>${inField ? `<span class="chip">#${f.fieldRank} of ${field.length} in this event</span>` : ""}<span class="chip">#${f.globalRank} of ${ALL.length} on frsim</span>${f.division ? `<span class="chip acc">${esc(titleCase(f.division))} division</span>` : ""}${f.entTeam && EV?.style === "bracket" ? `<span class="chip acc">${esc(f.entTeam.name)}</span>` : ""}${p.region ? `<span class="chip">${esc(p.region)}</span>` : ""}${p.title ? `<span class="chip gold">${esc(p.title)}</span>` : ""}<span class="chip">Data ${confBars(f.conf)}</span></div>
-      <div class="meta">${rankBadge(f.r3, "3v3")}${rankBadge(f.r2, "2v2")}${rankBadge(f.r1, "1v1")}</div>
-      <div class="meta">${f.name !== ME ? `<button class="btn sm" data-mesetname="${esc(f.name)}">This is me</button>` : '<span class="youtag" style="margin:0">YOU</span>'}<button class="btn sm" data-cmpadd="${esc(f.name)}">${CMP.includes(f.name) ? "✓ In compare" : "+ Compare"}</button><button class="btn sm" data-bldadd="${esc(f.name)}">+ Alliance builder</button><button class="btn sm" data-predadd="red:${esc(f.name)}">+ Red in predictor</button><button class="btn sm" data-predadd="blue:${esc(f.name)}">+ Blue in predictor</button></div></div></div></div>
+      <div class="meta">${rankBadge(f.r3, "3v3")}${rankBadge(f.r2, "2v2")}${rankBadge(f.r1, "1v1")}${f.outN ? `<span class="chip" title="Matches far below this driver's own normal, left out of their match rating, adjusted scoring and Elo">${f.outN} bad game${f.outN > 1 ? "s" : ""} left out</span>` : ""}</div>
+      <div class="meta">${f.name !== ME ? `<button class="btn sm" data-mesetname="${esc(f.name)}">This is me</button>` : '<span class="youtag" style="margin:0">YOU</span>'}<button class="btn sm" data-cmpadd="${esc(f.name)}">${CMP.includes(f.name) ? `${ic("check", 13)} In compare` : "+ Compare"}</button><button class="btn sm" data-bldadd="${esc(f.name)}">+ Alliance builder</button><button class="btn sm" data-predadd="red:${esc(f.name)}">+ Red in predictor</button><button class="btn sm" data-predadd="blue:${esc(f.name)}">+ Blue in predictor</button></div></div></div></div>
   <div class="db">
     ${f.live && inField ? `<div class="card" style="border-color:var(--acc)"><h3>At ${esc(titleCase(cleanName(EV.name)))}${f.live.where ? " · " + esc(titleCase(f.live.where)) : ""}</h3><span class="mono" style="font-size:20px">Rank ${f.live.rank}/${f.live.of}</span> <span class="mute">· ${f.live.w}-${f.live.l}-${f.live.t} · ${fmt(f.live.avgRp, 2)} RP/m · ${fmt(f.live.avgOwn)} own pts</span></div>` : ""}
     <div class="metrics">
@@ -1971,7 +1992,7 @@ function openDriver(n) {
     ${p.recent?.length ? `<div class="sub">Latest ${p.recent.length} REBUILT matches on frsim <span class="c">${p.recent.filter((m) => m.s > m.a).length}-${p.recent.filter((m) => m.s < m.a).length}</span></div><table class="mini"><thead><tr><th>When</th><th>Type</th><th></th><th>Robot</th><th>With</th><th>Against</th><th class="num">Score</th></tr></thead><tbody>${p.recent.map((m) => { const r = m.s > m.a ? "W" : m.s < m.a ? "L" : "T"; return `<tr><td class="mute">${new Date(m.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</td><td>${m.ranked ? "Ranked" : m.event ? "Event" : "Casual"} ${m.mates.length + 1}v${m.foes.length}</td><td><span class="wl ${r}">${r}</span></td><td class="mono">${m.team}</td><td>${m.mates.map(nameLink).join(", ") || '<span class="dim">solo</span>'}</td><td>${m.foes.map(nameLink).join(", ")}</td><td class="num mono">${m.s}<span class="dim">–${m.a}</span></td></tr>`; }).join("")}</tbody></table>` : ""}
     <div class="sub">Every REBUILT match <span class="c">${fmt(f.games)} games · ${fmt(f.hours)} hours played</span></div>
     <table class="mini"><thead><tr><th>Type</th><th class="num">Games</th><th class="num">W-L</th><th class="num">Win %</th><th>In the score</th></tr></thead><tbody>
-    ${[["Official event quals", f.recordQ, "1.5×, recent weighted up"], ["Official playoffs", f.recordP, "1.5×, recent weighted up"], ["Community events", f.recordC, "1×"], ["Ranked ladder", [f.p.st?.ranked?.[1] ?? f.recordR[0], f.p.st?.ranked?.[2] ?? f.recordR[1]], "every match counts; ladder rank only 4%"], ["Casual multiplayer", [f.p.st?.multi?.[1] || 0, f.p.st?.multi?.[2] || 0], "every match counts (junk games left out)"], ["Solo", [f.p.st?.solo?.[1] || 0, f.p.st?.solo?.[2] || 0], "experience only"]].map(([l, r, w]) => `<tr><td>${l}</td><td class="num mono">${fmt(r[0] + r[1])}</td><td class="num mono">${fmt(r[0])}-${fmt(r[1])}</td><td class="num mono">${r[0] + r[1] ? pct(r[0] / (r[0] + r[1])) : "—"}</td><td class="dim">${w}</td></tr>`).join("")}
+    ${[["Official event quals", f.recordQ, "1.5×, recent weighted up"], ["Official playoffs", f.recordP, "1.5×, recent weighted up"], ["Community events", f.recordC, "1×"], ["Ranked ladder", [f.p.st?.ranked?.[1] ?? f.recordR[0], f.p.st?.ranked?.[2] ?? f.recordR[1]], "every match counts; ladder rank not scored (season reset)"], ["Casual multiplayer", [f.p.st?.multi?.[1] || 0, f.p.st?.multi?.[2] || 0], "every match counts (junk games left out)"], ["Solo", [f.p.st?.solo?.[1] || 0, f.p.st?.solo?.[2] || 0], "experience only"]].map(([l, r, w]) => `<tr><td>${l}</td><td class="num mono">${fmt(r[0] + r[1])}</td><td class="num mono">${fmt(r[0])}-${fmt(r[1])}</td><td class="num mono">${r[0] + r[1] ? pct(r[0] / (r[0] + r[1])) : "—"}</td><td class="dim">${w}</td></tr>`).join("")}
     </tbody></table>
     ${H.cEvents.length ? (SHOWC ? `<div class="sub">Community events <span class="c">${H.cEvents.length} events · games ${f.recordC[0]}-${f.recordC[1]}</span></div><table class="mini"><thead><tr><th>Event</th><th>Team</th><th class="num">Finish</th><th class="num">Games</th></tr></thead><tbody>${H.cEvents.map((e) => { const g = H.cGames.filter((x) => x.h === e.h); return `<tr><td>${esc(cleanName(e.h.parent))} <span class="dim">${e.h.date ? dateStr(e.h.date) : ""}</span></td><td class="mute">${esc(e.team)}</td><td class="num mono">${e.place ? (e.place === 1 ? "<b style='color:var(--gold)'>Won</b>" : ordinal(e.place)) : "—"}<span class="dim">/${e.of}</span></td><td class="num mono">${g.filter((x) => x.res === "W").length}-${g.filter((x) => x.res === "L").length}</td></tr>`; }).join("")}</tbody></table>`
       : `<p class="note" style="margin-top:12px">Also played ${H.cEvents.length} community event${H.cEvents.length > 1 ? "s" : ""} (games ${f.recordC[0]}-${f.recordC[1]}), counted in the score. Turn on "Show community events" in the Events tab to list them.</p>`) : ""}
@@ -1985,9 +2006,9 @@ function spark(elo) {
   const Wd = 780, Ht = 110, ys = elo.map((e) => e[1]), lo = Math.min(...ys) - 10, hi = Math.max(...ys) + 10;
   const X = (i) => 4 + (i / (elo.length - 1)) * (Wd - 8), Y = (v) => Ht - 6 - ((v - lo) / (hi - lo)) * (Ht - 14);
   const d = elo.map((e, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(e[1]).toFixed(1)}`).join("");
-  return `<svg viewBox="0 0 ${Wd} ${Ht}" width="100%" class="chart"><defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#d7f04a" stop-opacity=".35"/><stop offset="1" stop-color="#d7f04a" stop-opacity="0"/></linearGradient></defs>
-  <path d="${d}L${X(elo.length - 1)},${Ht}L${X(0)},${Ht}Z" fill="url(#g)"/><path d="${d}" fill="none" stroke="#d7f04a" stroke-width="2"/>
-  <text x="${Wd - 6}" y="${Y(ys[ys.length - 1]) - 8}" text-anchor="end" style="fill:#e8f98f;font-weight:700">${ys[ys.length - 1]}</text><text x="6" y="14">${hi - 10}</text><text x="6" y="${Ht - 8}">${lo + 10}</text></svg>`;
+  return `<svg viewBox="0 0 ${Wd} ${Ht}" width="100%" class="chart"><defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5b8bd4" stop-opacity=".35"/><stop offset="1" stop-color="#5b8bd4" stop-opacity="0"/></linearGradient></defs>
+  <path d="${d}L${X(elo.length - 1)},${Ht}L${X(0)},${Ht}Z" fill="url(#g)"/><path d="${d}" fill="none" stroke="#5b8bd4" stroke-width="2"/>
+  <text x="${Wd - 6}" y="${Y(ys[ys.length - 1]) - 8}" text-anchor="end" style="fill:#8eaee0;font-weight:700">${ys[ys.length - 1]}</text><text x="6" y="14">${hi - 10}</text><text x="6" y="${Ht - 8}">${lo + 10}</text></svg>`;
 }
 
 /* ───────────────── 8. Wiring ───────────────── */
