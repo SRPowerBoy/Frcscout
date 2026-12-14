@@ -693,12 +693,13 @@ function build(n) {
     if (qs.length) { const sos = mean(qs.map((q) => eR(q.opps) - eR(q.partners.length ? q.partners : [n]))); qp = Math.min(1, Math.max(0, qp + 0.2 * Math.tanh(sos / 200))); }
     let pd = e.place ? Math.max(0, 1 - (e.place - 1) / 8) : 0;
     if (e.place > 1) { const lost = H.playoffs.filter((g) => g.h === e.h && g.res === "L").pop(); if (lost) { const mine = e.h.teams.find((t) => t.members.includes(n))?.members || [n]; const pBeat = 1 / (1 + 10 ** ((eR(lost.oppM) - eR(mine)) / 400)); pd += (2 * (1 - pBeat)) / 8; } }
-    rS += w * (0.65 * qp + 0.35 * pd); rWt += w;
+    // Mostly qual rank (random partners, so it's yours); playoff depth and titles are your alliance's, so they count little.
+    rS += w * (0.9 * qp + 0.1 * pd); rWt += w;
   }
   for (const e of H.cEvents) if (e.place && e.of > 1) { const w = 0.35 * rw(e.h.date); rS += w * 0.85 * (1 - (e.place - 1) / (e.of - 1)); rWt += w; }
   const wins = (p.awards || []).filter((a) => a.kind === "winner").length, fins = (p.awards || []).filter((a) => a.kind === "finalist").length;
   const finBonus = H.finals.reduce((s, e) => s + (e.place === 1 ? 0.1 : e.place === 2 ? 0.05 : 0.02) * rw(e.h.date), 0);
-  const results = rWt ? (rS + 0.4 * 0.5) / (rWt + 0.5) + Math.min(0.4, 0.15 * wins + 0.07 * fins + finBonus) : null;
+  const results = rWt ? (rS + 0.4 * 0.5) / (rWt + 0.5) + Math.min(0.15, 0.05 * wins + 0.02 * fins + finBonus / 3) : null;
   // Form: latest matches (newest weighted most) + 3v3 rating trend
   const elo = (r3?.placed ? r3 : null)?.elo || [];
   const trend = elo.length > 8 ? elo[elo.length - 1][1] - elo[Math.max(0, elo.length - 21)][1] : null;
@@ -729,7 +730,10 @@ let SC = null;
 // season's ratings are dropped; it's shown on profiles once people place, but not scored.
 // Defense = how many points opponents score against you vs what they normally score (fouls you give away are part
 // of their score, so they count here too). Backtest: 74.4% of later team matches with it at 10% vs 74.1% without.
-const W = { exp: 0.15, rating: 0, opr: 0.25, sco: 0.25, elo: 0.15, results: 0.10, def: 0.10, own: 0, win: 0, form: 0 };
+// Credit for your own play, not your partners': event results lean on qual rank (playoff runs and titles barely count,
+// since a strong alliance can carry anyone), and frsim's per-driver event points ("own") count 5%. Win rate isn't
+// used. Backtest: 74.3% vs 74.65% for the old team-results mix, a small price for not rewarding carries.
+const W = { exp: 0.15, rating: 0, opr: 0.25, sco: 0.25, elo: 0.15, results: 0.05, def: 0.10, own: 0.05, win: 0, form: 0 };
 (function score() {
   const vals = (k) => ALL.filter((f) => f[k] != null).map((f) => f[k]);
   const ownPrior = quant(vals("own"), 0.3), K = 8, ratPrior = quant(vals("rating"), 0.15), oprPrior = quant(vals("opr"), 0.3), resPrior = quant(vals("results"), 0.25), formPrior = quant(vals("form"), 0.4), scoPrior = quant(vals("sco"), 0.3), eloPrior = quant(vals("elo"), 0.3), defPrior = quant(vals("scoDef"), 0.3);
@@ -2041,7 +2045,7 @@ function vMethod() {
     <div class="card"><h3>Notes</h3><div class="note">
       <p>Every driver is scored on <b>one scale</b> against all ${fmt(ALL.length)} REBUILT drivers we found (everyone in any event, plus everyone they've played with or against recently), so a score means the same thing in every event. <b>50 is the median driver and 99 is the very best</b>, with straight-line steps in between. Tiers: Elite 80+, Strong 66+, Solid 52+, Developing 38+, Unproven below.</p>
       <p><b>Recent results count most.</b> A match or event from today counts fully, and its weight drops in a straight line to 1/10 at 30 days old. Anything older than a month counts 1/10 as much as something from today. This applies to every match, every tournament and event scoring. Lifetime averages aren't used in the score.</p>${rwChart()}
-      <p><b>How the weights were chosen:</b> the score is built mostly on how you actually play in each match (adjusted scoring, match rating, Elo, defense and event results, 85% together). Adjusted scoring and match rating, the two biggest parts, take your teammates out, so getting carried doesn&#39;t push you up. Ranked ladder rank counts 0% right now: frsim started ranked season 3, which reset every ladder, and last season&#39;s ratings are dropped. Each driver&#39;s own bad games (a match far below what they normally do, by their own standard) are left out of their match numbers; a low game that&#39;s normal for them still counts. The scout score picks the winner of ${pct(XM.acc)} of past official quals. Win rate and recent form didn't add anything on top of the other stats, so they're shown but not counted.</p>
+      <p><b>How the weights were chosen:</b> the score is built mostly on how you actually play in each match (adjusted scoring, match rating, Elo, defense, your own event points and event results, 85% together). Wins, losses and alliance totals are never counted as yours on their own: event results are 90% your qual rank (random partners) and only 10% how far your alliance went in playoffs, and titles barely add anything. Adjusted scoring and match rating, the two biggest parts, take your teammates out, so getting carried doesn&#39;t push you up. Ranked ladder rank counts 0% right now: frsim started ranked season 3, which reset every ladder, and last season&#39;s ratings are dropped. Each driver&#39;s own bad games (a match far below what they normally do, by their own standard) are left out of their match numbers; a low game that&#39;s normal for them still counts. The scout score picks the winner of ${pct(XM.acc)} of past official quals. Win rate and recent form didn't add anything on top of the other stats, so they're shown but not counted.</p>
       <p>Drivers with no official event history get a below-median prior for scoring and OPR, so the score stays conservative until they prove it. The <b>Data</b> bars show how much evidence is behind each number.</p>
       <p><b>xPts</b> (expected points added to an alliance) gives predicted scores and alliance totals. Win chances come from the scout score, which predicts winners much better.</p>
       <p><b>Sources:</b> ${OFFICIAL_H.filter((h) => !h.finals).length} official REBUILT divisions (${[...new Set(OFFICIAL_H.map((h) => shortEv(h)))].map(titleCase).join(", ")}) with every qual, playoff and finals game, ${D.history.filter((h) => h.community).length} finished community events, and each driver's public frsim.com profile (lifetime match totals, ranked ladders, awards, latest 20 matches).</p>
