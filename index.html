@@ -763,11 +763,12 @@ const PRACTICE = (() => {
 function robotStats(keep = () => true) {
   const R = new Map(), cut7 = NOW - 7 * DAY, top100 = new Set(ALL.slice(0, 100).map((f) => f.name));
   const mode0 = () => ({ n: 0, w: 0, l: 0, pts: 0, opp: 0 });
-  const get = (t) => { if (!R.has(t)) R.set(t, { team: t, n: 0, games: 0, w: 0, l: 0, rS: 0, rW: 0, rW2: 0, r1: [0, 0], r3: [0, 0], adj: [0, 0], topN: 0, recent7: 0, prev: 0, drivers: new Map(), mode: { 1: mode0(), 2: mode0(), 3: mode0() }, solo: { n: 0, pts: 0 }, ev: { n: 0, w: 0, l: 0 }, rk: { n: 0, w: 0, l: 0 } }); return R.get(t); };
+  const get = (t) => { if (!R.has(t)) R.set(t, { team: t, n: 0, games: 0, w: 0, l: 0, rS: 0, rW: 0, rW2: 0, r1: [0, 0], r3: [0, 0], adj: [0, 0], topN: 0, recent7: 0, prev: 0, first: Infinity, drivers: new Map(), mode: { 1: mode0(), 2: mode0(), 3: mode0() }, solo: { n: 0, pts: 0 }, ev: { n: 0, w: 0, l: 0 }, rk: { n: 0, w: 0, l: 0 } }); return R.get(t); };
   for (const x of RM) {
     if (!keep(x)) continue;
     // The ranking itself comes only from 3v3 games; 1v1, 2v2 and solo runs are kept for the per-mode breakdown.
     const r = get(x.team), is3 = x.size === 3;
+    if (x.at < r.first) r.first = x.at;
     if (x.solo) { r.solo.n++; r.solo.pts += x.s; continue; }
     const md = r.mode[x.size]; md.n++; md.pts += x.s / (1 + x.mates.length); md.opp += x.a / x.foes.length;
     if (x.adjPts != null) { r.adj[0] += x.adjPts; r.adj[1]++; }
@@ -782,7 +783,8 @@ function robotStats(keep = () => true) {
     const w3 = rw(x.at); r.rS += w3 * x.res; r.rW += w3; r.rW2 += w3 * w3;
     r.r3[0] += w3 * x.res; r.r3[1] += w3;
   }
-  const list = [...R.values()].filter((r) => r.n >= 30);
+  // New robots show up after a handful of 3v3 games; the joint model already pulls thin ones toward average.
+  const list = [...R.values()].filter((r) => r.n >= 8);
   const shr = (sum, w, base, k) => (w ? (sum / w - base) * (w / (w + k)) : 0);
   const tot7 = list.reduce((s, r) => s + r.recent7, 0) || 1, totP = list.reduce((s, r) => s + r.prev, 0) || 1, topTot = list.reduce((s, r) => s + r.topN, 0) || 1;
   list.forEach((r) => {
@@ -791,6 +793,7 @@ function robotStats(keep = () => true) {
     r.ci = (1.96 * 3 * ROBM.sigma) / Math.sqrt(r.edgeN + 15); // 95% range on the edge, points
     r.adjPts1 = r.adj[1] >= 15 ? (r.adj[0] / r.adj[1] - RBASE.adj) * (r.adj[1] / (r.adj[1] + 30)) : null;
     r.winPct = r.games ? r.w / r.games : null; r.nDrivers = r.drivers.size;
+    r.isNew = NOW - r.first < 10 * DAY; r.thin = r.edgeN < 150;
     r.use7 = r.recent7 / tot7; r.trend = r.use7 - r.prev / totP; r.topShare = r.topN / topTot;
     r.top = [...r.drivers.entries()].filter(([n, c]) => c >= 3 && byName[n]).map(([n, c]) => ({ f: byName[n], c })).sort((x, y) => y.f.score - x.f.score).slice(0, 5);
   });
@@ -1379,7 +1382,7 @@ function overviewCharts() {
   return `<section><div class="grid" style="grid-template-columns:1.25fr 1fr">
     <div class="card"><h3>Scout score spread <span class="sp">${fmt(field.length)} drivers${EV ? " in this field" : ""}</span></h3>${histChart(field.map((f) => f.score), { lo: 0, hi: 100, bins: 20, mark: inF ? m.score : null, markLabel: inF ? `You · ${m.score}` : "", label: (a, b) => `Scout ${a}–${b - 1}` })}
       <p class="chartcap">${inF ? `You're ahead of ${pct(1 - (field.indexOf(m) + 1) / field.length)} of ${EV ? "this field" : "every driver"}. ` : ""}50 is the median driver; the long right tail is where the elite live.</p></div>
-    <div class="card"><h3>Robot meta <span class="sp">share of games this week</span></h3>${meta.length ? hbars(meta.map((r) => ({ label: `<b>${r.team}</b> <span class="mute">${esc(robotName(r.team))}</span>`, v: r.use7, text: (r.use7 * 100).toFixed(1) + "%", tip: `${r.team} ${robotName(r.team)}\n${(r.use7 * 100).toFixed(1)}% of games this week (${r.trend >= 0 ? "up" : "down"} ${Math.abs(r.trend * 100).toFixed(1)} pts)\nRobot score ${r.rscore} · #${r.rank}` }))) : '<div class="mute">No robot data this week.</div>'}
+    <div class="card"><h3>Robot meta <span class="sp">share of games this week</span></h3>${meta.length ? hbars(meta.map((r) => ({ label: `<b>${r.team}</b> <span class="mute">${esc(robotName(r.team))}</span>${r.isNew ? ' <span class="chip acc" style="font-size:9.5px;padding:0 6px">NEW</span>' : ""}`, v: r.use7, text: (r.use7 * 100).toFixed(1) + "%", tip: `${r.team} ${robotName(r.team)}\n${(r.use7 * 100).toFixed(1)}% of games this week (${r.trend >= 0 ? "up" : "down"} ${Math.abs(r.trend * 100).toFixed(1)} pts)\nRobot score ${r.rscore} · #${r.rank}` }))) : '<div class="mute">No robot data this week.</div>'}
       <p class="chartcap">From every game this week where we know the robots. See Robots for how good each one is.</p></div>
   </div></section>
   <section><div class="card"><h3>When REBUILT gets played <span class="sp">${fmt(times.length)} ranked and casual matches, last 30 days</span></h3>${weekHeat(times)}</div></section>`;
@@ -1784,7 +1787,7 @@ function vRobotBest() {
     <td class="num mono"><span style="color:${a.wins >= a.losses ? "var(--good)" : "var(--red)"}">${a.wins}-${a.losses}</span></td><td class="num mono" style="color:${a.ptsS >= 0 ? "var(--good)" : "var(--red)"}">${signed(Math.round(a.ptsS))}</td><td class="mono dim">${agoH(a.last)}</td></tr>`; }).join("");
   return `<div class="rpick"><label class="rsel"><span class="mute">Robot</span><select data-robpick>${robots.map((r) => `<option value="${r.t}" ${r.t === pick.t ? "selected" : ""}>${r.t} ${esc(robotName(r.t))} · ${r.l.length} drivers</option>`).join("")}</select></label>
     <div class="seg">${[["team", "Team games"], ["3", "3v3"], ["2", "2v2"]].map(([k, l]) => `<button data-robmode="${k}" class="${ROBMODE === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
-  <div class="card rhero"><div><div class="mute rlab">Robot · ${modeL} · past 30 days</div><div class="rbig">${pick.t} ${esc(robotName(pick.t))}</div>${R ? `<div style="margin-top:8px">${tierChip(R.tier)} ${scChip(R.rscore)} <span class="mute">robot score · #${R.rank} of ${ROBOTS.length}</span></div>` : ""}
+  <div class="card rhero"><div><div class="mute rlab">Robot · ${modeL} · past 30 days</div><div class="rbig">${pick.t} ${esc(robotName(pick.t))}${newChip(R)}</div>${R ? `<div style="margin-top:8px">${tierChip(R.tier)} ${scChip(R.rscore)} <span class="mute">robot score · #${R.rank} of ${ROBOTS.length}</span></div>` : ""}
       <div class="mute rlab" style="margin-top:18px">Drivers</div><div class="rbig">${pick.l.length}</div><div class="mute">${fmt(pick.games)} games on it this month</div></div>
     <div><div class="mute rlab">Best driver with this robot</div><div class="rbig name" data-p="${esc(best.name)}" style="cursor:pointer">${esc(best.name)}</div><div class="mute">Robot rating ${best.ovr} · ${best.n} games · ${best.wins}-${best.losses}</div>
       ${ME ? `<div class="mute rlab" style="margin-top:18px">You on it</div>${meRow ? `<div class="rbig">#${meIdx} <small class="mute" style="font-size:15px">of ${pick.l.length}</small></div><div class="mute">Robot rating ${meRow.ovr} · ${meRow.n} games · ${meRow.wins}-${meRow.losses}</div>` : `<div class="mute" style="margin-top:6px">No ${modeL} games on it this month.</div>`}` : ""}</div></div>
@@ -1800,7 +1803,7 @@ function vRobotRank() {
   const row = (r) => {
     const m = mineBy.get(r.team);
     return `<tr data-robopen="${r.team}" style="cursor:pointer" class="${ROBOPEN === r.team ? "me" : ""}"><td><button class="star ${rstars.has(String(r.team)) ? "on" : ""}" data-rstar="${r.team}" title="Add to your robot pick list">★</button></td><td class="num mono dim">${r.rank}</td>
-    <td><b>${r.team}</b> <span class="mute">${esc(robotName(r.team))}</span>${EV?.robotsRule && !allowed(r.team) ? ' <span class="chip" title="Not allowed in the event picked on Events">Not allowed in event</span>' : ""}</td><td class="num">${tierChip(r.tier)} ${scChip(r.rscore)}</td>
+    <td><b>${r.team}</b> <span class="mute">${esc(robotName(r.team))}</span>${newChip(r)}${EV?.robotsRule && !allowed(r.team) ? ' <span class="chip" title="Not allowed in the event picked on Events">Not allowed in event</span>' : ""}</td><td class="num">${tierChip(r.tier)} ${scChip(r.rscore)}</td>
     <td class="num mono" style="color:${r.edge >= 0 ? "var(--good)" : "var(--red)"}">${signed(Math.round(r.edge * 10) / 10)}<span class="dim" style="font-size:11px"> ±${Math.round(r.ci)}</span></td><td class="num mono">${r.winPct != null ? (100 * r.winPct).toFixed(1) + "%" : "—"}</td>
     ${mine ? `<td class="num mono" title="Robot score × your skill on it">${m ? `<b>${Math.round(m.fit)}</b> <span class="dim" style="font-size:11px">×${m.skill.toFixed(2)}</span>` : "—"}</td>` : ""}
     <td class="num mono">${(r.use7 * 100).toFixed(1)}%</td><td class="num mono">${fmt(r.edgeN)}</td><td class="num mono">${fmt(r.nDrivers)}</td></tr>`;
@@ -1810,13 +1813,14 @@ function vRobotRank() {
   const starred = ROBOTS.filter((r) => rstars.has(String(r.team)));
   return `${starred.length ? `<div class="card" style="overflow:auto;margin-bottom:14px"><h3>★ Your robot list</h3><table class="mini">${head}<tbody>${starred.map(row).join("")}</tbody></table></div>` : ""}
   <div class="grid" style="grid-template-columns:1.4fr 1fr;margin-bottom:14px">
-    <div class="card"><h3>What each robot adds <span class="sp">margin pts per robot vs average · 95% range</span></h3>${forestChart(ROBOTS.map((r) => ({ label: `${r.team} ${robotName(r.team)}`.slice(0, 26), v: r.edge, ci: r.ci, hl: rstars.has(String(r.team)) || (mine?.[0]?.r.team === r.team), open: r.team, tip: `${r.team} ${robotName(r.team)}\nAdds ${signed(Math.round(r.edge * 10) / 10)} pts (95% range ${signed(Math.round(r.edge - r.ci))} to ${signed(Math.round(r.edge + r.ci))})\nRobot score ${r.rscore} · tier ${r.tier} · ${fmt(r.edgeN)} 3v3 games` })))}
-      <p class="chartcap">Dot = best estimate, line = 95% range. Robots whose lines cross the dashed average line aren't clearly better or worse than average yet. Click one for its review.</p></div>
+    <div class="card"><h3>What each robot adds <span class="sp">margin pts per robot vs average · 95% range</span></h3>${forestChart(ROBOTS.map((r) => ({ label: `${r.isNew ? "★ " : ""}${r.team} ${robotName(r.team)}`.slice(0, 26), v: r.edge, ci: r.ci, hl: rstars.has(String(r.team)) || (mine?.[0]?.r.team === r.team), open: r.team, tip: `${r.team} ${robotName(r.team)}\nAdds ${signed(Math.round(r.edge * 10) / 10)} pts (95% range ${signed(Math.round(r.edge - r.ci))} to ${signed(Math.round(r.edge + r.ci))})\nRobot score ${r.rscore} · tier ${r.tier} · ${fmt(r.edgeN)} 3v3 games${r.isNew ? "\nNew robot: first seen " + agoH(r.first) : ""}` })))}
+      <p class="chartcap">★ = new robot. Dot = best estimate, line = 95% range. Robots whose lines cross the dashed average line aren't clearly better or worse than average yet. Click one for its review.</p></div>
     <div class="card"><h3>Popularity vs strength <span class="sp">this week</span></h3>${robotMap()}<p class="chartcap">Top right: strong and widely used. Top left: strong but under-used, worth a look.</p></div>
   </div>
   <div class="card" style="overflow:auto"><table class="mini">${head}<tbody>${ROBOTS.map((r) => row(r) + (ROBOPEN === r.team ? `<tr><td colspan="${cols}" style="white-space:normal;padding:0 0 12px">${robotReview(r)}</td></tr>` : "")).join("")}</tbody></table></div>
   <p class="note">Ranked from ${fmt(ROBM.rows)} 3v3 matches: ranked, casual and event games (junk casual games left out; 1v1 and 2v2 don't count). Every match's winning margin is split between the drivers and their robots and solved for all of them at once, so a robot only gets credit for winning by more than its drivers' skill explains. Ranked games list every player's robot; in other games only the robots players recorded count, and the rest count as an average robot. <b>Adds</b> = margin points per robot vs the average robot. Robot score: 60 = average, 15 points per standard deviation. Tiers: S 80+, A 65+, B 50+, C 35+. Click a robot for its review.</p>`;
 }
+const newChip = (r) => (r?.isNew ? ' <span class="chip acc" style="font-size:10px;padding:1px 7px" title="First seen in the last 10 days">NEW</span>' : "") + (r?.thin ? ' <span class="chip" style="font-size:10px;padding:1px 7px" title="Fewer than 150 tracked 3v3 games: the score is a rough early estimate and will move">few games</span>' : "");
 function robotMap() {
   const rs = ROBOTS.filter((r) => r.use7 > 0);
   if (rs.length < 3) return '<div class="mute">Not enough robot data this week.</div>';
