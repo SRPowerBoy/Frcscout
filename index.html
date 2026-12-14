@@ -648,7 +648,10 @@ const ALL = [...allNames].map(build);
 // Weights fitted by backtesting ~52,000 matches (each predicted only from earlier data) plus the Corgi Cup.
 // Win rate and form showed no extra predictive value on top of the rest, so they're displayed but weighted 0.
 let SC = null;
-const W = { exp: 0.32, rating: 0.25, opr: 0.15, sco: 0.10, elo: 0.10, results: 0.08, own: 0, win: 0, form: 0 };
+// Mostly how you play match by match: 81%. The biggest parts (adjusted scoring, match rating) take your teammates
+// out, so being carried doesn't lift you. Ranked ladder rank only 4%. Backtest (11.5k later team matches): 74.1% of
+// winners vs 75.0% for the old rank-heavy mix, and that test flatters ranked ratings (read today, after those matches).
+const W = { exp: 0.15, rating: 0.04, opr: 0.27, sco: 0.27, elo: 0.17, results: 0.10, own: 0, win: 0, form: 0 };
 (function score() {
   const vals = (k) => ALL.filter((f) => f[k] != null).map((f) => f[k]);
   const ownPrior = quant(vals("own"), 0.3), K = 8, ratPrior = quant(vals("rating"), 0.15), oprPrior = quant(vals("opr"), 0.3), resPrior = quant(vals("results"), 0.25), formPrior = quant(vals("form"), 0.4), scoPrior = quant(vals("sco"), 0.3), eloPrior = quant(vals("elo"), 0.3);
@@ -763,12 +766,13 @@ const PRACTICE = (() => {
 function robotStats(keep = () => true) {
   const R = new Map(), cut7 = NOW - 7 * DAY, top100 = new Set(ALL.slice(0, 100).map((f) => f.name));
   const mode0 = () => ({ n: 0, w: 0, l: 0, pts: 0, opp: 0 });
-  const get = (t) => { if (!R.has(t)) R.set(t, { team: t, n: 0, games: 0, w: 0, l: 0, rS: 0, rW: 0, rW2: 0, r1: [0, 0], r3: [0, 0], adj: [0, 0], topN: 0, recent7: 0, prev: 0, first: Infinity, drivers: new Map(), mode: { 1: mode0(), 2: mode0(), 3: mode0() }, solo: { n: 0, pts: 0 }, ev: { n: 0, w: 0, l: 0 }, rk: { n: 0, w: 0, l: 0 } }); return R.get(t); };
+  const get = (t) => { if (!R.has(t)) R.set(t, { team: t, n: 0, games: 0, w: 0, l: 0, rS: 0, rW: 0, rW2: 0, r1: [0, 0], r3: [0, 0], adj: [0, 0], topN: 0, recent7: 0, prev: 0, first: Infinity, last: 0, drivers: new Map(), mode: { 1: mode0(), 2: mode0(), 3: mode0() }, solo: { n: 0, pts: 0 }, ev: { n: 0, w: 0, l: 0 }, rk: { n: 0, w: 0, l: 0 } }); return R.get(t); };
   for (const x of RM) {
     if (!keep(x)) continue;
     // The ranking itself comes only from 3v3 games; 1v1, 2v2 and solo runs are kept for the per-mode breakdown.
     const r = get(x.team), is3 = x.size === 3;
     if (x.at < r.first) r.first = x.at;
+    if (x.at > r.last) r.last = x.at;
     if (x.solo) { r.solo.n++; r.solo.pts += x.s; continue; }
     const md = r.mode[x.size]; md.n++; md.pts += x.s / (1 + x.mates.length); md.opp += x.a / x.foes.length;
     if (x.adjPts != null) { r.adj[0] += x.adjPts; r.adj[1]++; }
@@ -783,8 +787,9 @@ function robotStats(keep = () => true) {
     const w3 = rw(x.at); r.rS += w3 * x.res; r.rW += w3; r.rW2 += w3 * w3;
     r.r3[0] += w3 * x.res; r.r3[1] += w3;
   }
-  // New robots show up after a handful of 3v3 games; the joint model already pulls thin ones toward average.
-  const list = [...R.values()].filter((r) => r.n >= 8);
+  // Every robot with any 3v3 data is ranked; the joint model pulls thin ones toward average and they're tagged
+  // "few games". A robot not seen for 3 weeks with almost no games (a removed/test robot) is left out.
+  const list = [...R.values()].filter((r) => (ROBM.n.get(r.team) || 0) >= 1 && (r.n >= 8 || NOW - r.last < 21 * DAY));
   const shr = (sum, w, base, k) => (w ? (sum / w - base) * (w / (w + k)) : 0);
   const tot7 = list.reduce((s, r) => s + r.recent7, 0) || 1, totP = list.reduce((s, r) => s + r.prev, 0) || 1, topTot = list.reduce((s, r) => s + r.topN, 0) || 1;
   list.forEach((r) => {
@@ -799,7 +804,8 @@ function robotStats(keep = () => true) {
   });
   const z = (k) => { const v = list.map((r) => r[k]).filter((x) => x != null), m = mean(v), s = sd(v); return (r) => (r[k] == null ? -0.5 : (r[k] - m) / s); };
   const zE = z("edge"), zP = z("adjPts1"), zT = z("topShare");
-  list.forEach((r) => { r.rs = 0.85 * zE(r) + 0.15 * zT(r); r.conf = r.games >= 1000 ? 3 : r.games >= 250 ? 2 : 1; });
+  // Robots with only a few tracked 3v3 games are pulled toward an average robot (60) until they build a record.
+  list.forEach((r) => { r.rs = (0.85 * zE(r) + 0.15 * zT(r)) * (r.edgeN / (r.edgeN + 20)); r.conf = r.games >= 1000 ? 3 : r.games >= 250 ? 2 : 1; });
   list.sort((a, b) => b.rs - a.rs);
   const rsd = sd(list.map((r) => r.rs)), rm = mean(list.map((r) => r.rs));
   // 60 = an average robot; each standard deviation is 15 points.
@@ -1729,8 +1735,9 @@ function robotReview(r) {
 function myRobotsSection(mine, allowed) {
   if (!ME) return `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b>Which robot should you drive?</b><div class="mute">Pick your frsim name and this page ranks every robot for you: how good it is × how good you are on it.</div></div><button class="btn" data-gov="me">Choose your driver</button></div>`;
   if (!mine) return `<div class="card mute">No frsim profile found for ${esc(ME)}.</div>`;
-  const top = mine.filter((m) => allowed(m.r.team)), go3 = top.slice(0, 3);
-  const learn = top.filter((m) => !go3.includes(m) && m.fitPot - m.fit > 3 && m.r.rscore >= 65).sort((a, b) => b.fitPot - a.fitPot).slice(0, 2);
+  const hasRb0 = !!D.profiles[ME]?.rb?.length, played = (m) => m.ms.length > 0 || (hasRb0 && m.g > 0);
+  const all0 = mine.filter((m) => allowed(m.r.team)), top = all0.filter(played), notYet = all0.filter((m) => !played(m)).sort((a, b) => b.r.rscore - a.r.rscore), go3 = top.slice(0, 3);
+  const learn = all0.filter((m) => !go3.includes(m) && m.fitPot - m.fit > 3 && m.r.rscore >= 65 && played(m)).sort((a, b) => b.fitPot - a.fitPot).slice(0, 2);
   const avoid = top.filter((m) => m.ms.length >= 8 && m.onR != null && m.onR < 0.85).slice(-2);
   const skx = (k) => `<span style="color:${k >= 1 ? "var(--good)" : "var(--red)"}">×${k.toFixed(2)}</span>`;
   const hasRb = !!D.profiles[ME]?.rb?.length, ov = mine[0]?.overall ?? 1;
@@ -1740,6 +1747,8 @@ function myRobotsSection(mine, allowed) {
   <div class="card" style="overflow:auto;margin-top:12px"><table class="mini"><thead><tr><th class="num">#</th><th>Robot</th><th class="num" title="How good the robot is once its drivers are accounted for; 60 = average robot">Robot score</th><th class="num" title="Points per robot you put up on it vs what that robot normally scores (×1.00 = its norm), pulled toward your usual level when you've played it little">Your skill</th><th class="num" title="Robot score × your skill on it. This is the ranking.">Fit</th><th class="num" title="Lifetime games on it">Your games</th><th class="num" title="Your tracked 2v2/3v3 matches on it">Tracked</th><th class="num" title="Your points per robot on it ÷ the robot's norm, from tracked matches only">You vs its norm</th><th class="num">Record</th><th class="num" title="Fit if you got to 150+ games on it">Fit with practice</th><th>Verdict</th></tr></thead><tbody>
   ${top.map((m, i) => `<tr data-robopen="${m.r.team}" style="cursor:pointer"><td class="num mono dim">${i + 1}</td><td><b>${m.r.team}</b> <span class="mute">${esc(robotName(m.r.team))}</span></td><td class="num">${tierChip(m.r.tier)} ${scChip(m.r.rscore)}</td><td class="num mono">${skx(m.skill)}</td><td class="num mono"><b style="font-size:14px">${Math.round(m.fit)}</b></td><td class="num mono">${hasRb ? fmt(m.g) : "?"}</td><td class="num mono">${m.ms.length || '<span class="dim">0</span>'}</td><td class="num mono">${m.onR != null ? skx(m.onR) : '<span class="dim">—</span>'}</td><td class="num mono">${m.ms.length ? `${m.w}-${m.l}` : '<span class="dim">—</span>'}</td><td class="num mono">${Math.round(m.fitPot)}</td>
     <td>${i < 3 ? '<span class="chip acc">Go for it</span>' : learn.includes(m) ? '<span class="chip">Practise it</span>' : avoid.includes(m) ? '<span class="chip" style="color:var(--red)">Avoid</span>' : m.skill >= 1 && m.r.rscore >= 60 ? '<span class="chip">Solid</span>' : ""}</td></tr>`).join("")}</tbody></table></div>
+  ${notYet.length ? `<div class="card" style="overflow:auto;margin-top:12px"><h3>Robots you haven't played <span class="sp">${notYet.length} robots · no games on them in your frsim stats or tracked matches</span></h3><table class="mini"><thead><tr><th>Robot</th><th class="num">Robot score</th><th class="num" title="Robot score × your usual level across robots. A guess until you play it.">Guess if you played it</th><th class="num">3v3 games tracked (everyone)</th></tr></thead><tbody>
+    ${notYet.map((m) => `<tr data-robopen="${m.r.team}" style="cursor:pointer"><td><b>${m.r.team}</b> <span class="mute">${esc(robotName(m.r.team))}</span>${newChip(m.r)}</td><td class="num">${tierChip(m.r.tier)} ${scChip(m.r.rscore)}</td><td class="num mono dim">~${Math.round(m.r.rscore * Math.min(1.8, Math.max(0.4, m.overall)))}</td><td class="num mono">${fmt(m.r.edgeN)}</td></tr>`).join("")}</tbody></table></div>` : ""}
   <p class="note"><b>Fit = robot score × your skill on it</b>, and the list is ranked by it. Robot score: 60 = an average robot, with who was driving taken out. <b>Your skill</b> compares the points per robot you score on it with what that robot normally scores for everyone who drives it: ×1.00 = its norm, ×1.20 = 20% more. Across all robots you're at ${skx(ov)}. A robot you've played only a little leans toward that, and one you've barely touched also takes a practice penalty. Tracked matches are 2v2 and 3v3 games (ranked, casual and events; junk casual games are left out).</p>`;
 }
 // Everyone who has driven a robot in the past month, ranked: how good they are on it, recent games weighted most.
@@ -1813,7 +1822,7 @@ function vRobotRank() {
   const starred = ROBOTS.filter((r) => rstars.has(String(r.team)));
   return `${starred.length ? `<div class="card" style="overflow:auto;margin-bottom:14px"><h3>★ Your robot list</h3><table class="mini">${head}<tbody>${starred.map(row).join("")}</tbody></table></div>` : ""}
   <div class="grid" style="grid-template-columns:1.4fr 1fr;margin-bottom:14px">
-    <div class="card"><h3>What each robot adds <span class="sp">margin pts per robot vs average · 95% range</span></h3>${forestChart(ROBOTS.map((r) => ({ label: `${r.isNew ? "★ " : ""}${r.team} ${robotName(r.team)}`.slice(0, 26), v: r.edge, ci: r.ci, hl: rstars.has(String(r.team)) || (mine?.[0]?.r.team === r.team), open: r.team, tip: `${r.team} ${robotName(r.team)}\nAdds ${signed(Math.round(r.edge * 10) / 10)} pts (95% range ${signed(Math.round(r.edge - r.ci))} to ${signed(Math.round(r.edge + r.ci))})\nRobot score ${r.rscore} · tier ${r.tier} · ${fmt(r.edgeN)} 3v3 games${r.isNew ? "\nNew robot: first seen " + agoH(r.first) : ""}` })))}
+    <div class="card"><h3>What each robot adds <span class="sp">margin pts per robot vs average · 95% range</span></h3>${forestChart(ROBOTS.map((r) => ({ label: `${r.isNew ? "★ " : ""}${r.team} ${robotName(r.team)}`.slice(0, 26), v: r.edge, ci: r.ci, hl: rstars.has(String(r.team)) || (mine?.[0]?.r.team === r.team), open: r.team, tip: `${r.team} ${robotName(r.team)}\nAdds ${signed(Math.round(r.edge * 10) / 10)} pts (95% range ${signed(Math.round(r.edge - r.ci))} to ${signed(Math.round(r.edge + r.ci))})\nRobot score ${r.rscore} · tier ${r.tier} · ${fmt(r.edgeN)} 3v3 games${r.isNew ? "\nNew robot: first game " + when(r.first) : ""}` })))}
       <p class="chartcap">★ = new robot. Dot = best estimate, line = 95% range. Robots whose lines cross the dashed average line aren't clearly better or worse than average yet. Click one for its review.</p></div>
     <div class="card"><h3>Popularity vs strength <span class="sp">this week</span></h3>${robotMap()}<p class="chartcap">Top right: strong and widely used. Top left: strong but under-used, worth a look.</p></div>
   </div>
@@ -1821,6 +1830,7 @@ function vRobotRank() {
   ${newRobots()}
   <p class="note">Ranked from ${fmt(ROBM.rows)} 3v3 matches: ranked, casual and event games (junk casual games left out; 1v1 and 2v2 don't count). Every match's winning margin is split between the drivers and their robots and solved for all of them at once, so a robot only gets credit for winning by more than its drivers' skill explains. Ranked games list every player's robot; in other games only the robots players recorded count, and the rest count as an average robot. <b>Adds</b> = margin points per robot vs the average robot. Robot score: 60 = average, 15 points per standard deviation. Tiers: S 80+, A 65+, B 50+, C 35+. Click a robot for its review.</p>`;
 }
+const when = (t) => new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const newChip = (r) => (r?.isNew ? ' <span class="chip acc" style="font-size:10px;padding:1px 7px" title="First seen in the last 10 days">NEW</span>' : "") + (r?.thin ? ' <span class="chip" style="font-size:10px;padding:1px 7px" title="Fewer than 150 tracked 3v3 games: the score is a rough early estimate and will move">few games</span>' : "");
 // Robots seen in the data but without enough 3v3 games to rank yet (usually ones frsim just added).
 function newRobots() {
@@ -1828,12 +1838,12 @@ function newRobots() {
   const get = (t) => M.get(t) || (M.set(t, { t, g: 0, w: 0, l: 0, first: Infinity, last: 0, drivers: new Set(), lineup: 0 }), M.get(t));
   for (const x of RM) { if (ranked.has(x.team)) continue; const e = get(x.team); if (x.at < e.first) e.first = x.at; if (x.at > e.last) e.last = x.at; if (x.solo) continue; e.g++; e.drivers.add(x.owner); if (x.win === 1) e.w++; else if (x.win === 0) e.l++; }
   for (const [t, n] of ROBM.n) if (!ranked.has(t)) get(t).lineup = n;
-  const list = [...M.values()].filter((e) => e.g + e.lineup > 0).sort((a, b) => b.last - a.last || b.g - a.g);
+  const list = [...M.values()].filter((e) => NOW - e.last < 21 * DAY).sort((a, b) => b.last - a.last || b.g - a.g);
   if (!list.length) return "";
-  return `<div class="card" style="overflow:auto;margin-top:14px"><h3>New and rarely seen robots <span class="sp">not enough games to rank yet</span></h3>
+  return `<div class="card" style="overflow:auto;margin-top:14px"><h3>Seen but not ranked yet <span class="sp">no 3v3 games tracked yet</span></h3>
     <table class="mini"><thead><tr><th>Robot</th><th class="num" title="Games in players' own records (any team mode)">Games</th><th class="num">Record</th><th class="num" title="3v3 matches where it was on the field (from ranked lineups too)">3v3 seen</th><th class="num">Drivers</th><th>First seen</th><th>Last played</th></tr></thead><tbody>
-    ${list.map((e) => `<tr><td><b>${e.t}</b> <span class="mute">${esc(robotName(e.t))}</span>${NOW - e.first < 10 * DAY ? ' <span class="chip acc" style="font-size:10px;padding:1px 7px">NEW</span>' : ""}</td><td class="num mono">${e.g}</td><td class="num mono">${e.w}-${e.l}</td><td class="num mono">${e.lineup}</td><td class="num mono">${e.drivers.size}</td><td class="mono dim">${isFinite(e.first) ? agoH(e.first) : "—"}</td><td class="mono dim">${e.last ? agoH(e.last) : "—"}</td></tr>`).join("")}</tbody></table>
-    <p class="chartcap">A robot joins the rankings once it has 8+ tracked 3v3 games. Until then its score would mostly be noise.</p></div>`;
+    ${list.map((e) => `<tr><td><b>${e.t}</b> <span class="mute">${esc(robotName(e.t))}</span>${NOW - e.first < 10 * DAY ? ' <span class="chip acc" style="font-size:10px;padding:1px 7px">NEW</span>' : ""}</td><td class="num mono">${e.g}</td><td class="num mono">${e.w}-${e.l}</td><td class="num mono">${e.lineup}</td><td class="num mono">${e.drivers.size}</td><td class="mono dim">${isFinite(e.first) ? when(e.first) : "—"}</td><td class="mono dim">${e.last ? when(e.last) : "—"}</td></tr>`).join("")}</tbody></table>
+    <p class="chartcap">Robots that have only shown up in solo, 1v1 or 2v2 games so far. They join the rankings with their first tracked 3v3 game. Times are when the match was played, from frsim's own match records.</p></div>`;
 }
 function robotMap() {
   const rs = ROBOTS.filter((r) => r.use7 > 0);
@@ -1868,7 +1878,7 @@ function vMethod() {
     <div class="card"><h3>Notes</h3><div class="note">
       <p>Every driver is scored on <b>one scale</b> against all ${fmt(ALL.length)} REBUILT drivers we found (everyone in any event, plus everyone they've played with or against recently), so a score means the same thing in every event. <b>50 is the median driver and 99 is the very best</b>, with straight-line steps in between. Tiers: Elite 80+, Strong 66+, Solid 52+, Developing 38+, Unproven below.</p>
       <p><b>Recent results count most.</b> A match or event from today counts fully, and its weight drops in a straight line to 1/10 at 30 days old. Anything older than a month counts 1/10 as much as something from today. This applies to every match, every tournament and event scoring. Lifetime averages aren't used in the score.</p>${rwChart()}
-      <p><b>How the weights were chosen:</b> we replayed every match we have (about 52,000), predicting each one using only data from before it, and fitted the weights that picked the most winners. Then we checked them on the Corgi Cup using only data from before the event started. The scout score picks the winner of ${pct(XM.acc)} of past official quals. Win rate and recent form didn't add anything on top of the other stats, so they're shown but not counted.</p>
+      <p><b>How the weights were chosen:</b> the score is built mostly on how you actually play in each match (adjusted scoring, match rating, Elo and event results, 81% together). Adjusted scoring and match rating, the two biggest parts, take your teammates out, so getting carried doesn&#39;t push you up. Ranked ladder rank counts only 4%. We replayed later matches, predicting each one using only earlier data: this mix picks 74.1% of team-match winners, within a point of a rank-heavy mix. The scout score picks the winner of ${pct(XM.acc)} of past official quals. Win rate and recent form didn't add anything on top of the other stats, so they're shown but not counted.</p>
       <p>Drivers with no official event history get a below-median prior for scoring and OPR, so the score stays conservative until they prove it. The <b>Data</b> bars show how much evidence is behind each number.</p>
       <p><b>xPts</b> (expected points added to an alliance) gives predicted scores and alliance totals. Win chances come from the scout score, which predicts winners much better.</p>
       <p><b>Sources:</b> ${OFFICIAL_H.filter((h) => !h.finals).length} official REBUILT divisions (${[...new Set(OFFICIAL_H.map((h) => shortEv(h)))].map(titleCase).join(", ")}) with every qual, playoff and finals game, ${D.history.filter((h) => h.community).length} finished community events, and each driver's public frsim.com profile (lifetime match totals, ranked ladders, awards, latest 20 matches).</p>
@@ -1922,7 +1932,7 @@ function openDriver(n) {
     ${p.recent?.length ? `<div class="sub">Latest ${p.recent.length} REBUILT matches on frsim <span class="c">${p.recent.filter((m) => m.s > m.a).length}-${p.recent.filter((m) => m.s < m.a).length}</span></div><table class="mini"><thead><tr><th>When</th><th>Type</th><th></th><th>Robot</th><th>With</th><th>Against</th><th class="num">Score</th></tr></thead><tbody>${p.recent.map((m) => { const r = m.s > m.a ? "W" : m.s < m.a ? "L" : "T"; return `<tr><td class="mute">${new Date(m.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</td><td>${m.ranked ? "Ranked" : m.event ? "Event" : "Casual"} ${m.mates.length + 1}v${m.foes.length}</td><td><span class="wl ${r}">${r}</span></td><td class="mono">${m.team}</td><td>${m.mates.map(nameLink).join(", ") || '<span class="dim">solo</span>'}</td><td>${m.foes.map(nameLink).join(", ")}</td><td class="num mono">${m.s}<span class="dim">–${m.a}</span></td></tr>`; }).join("")}</tbody></table>` : ""}
     <div class="sub">Every REBUILT match <span class="c">${fmt(f.games)} games · ${fmt(f.hours)} hours played</span></div>
     <table class="mini"><thead><tr><th>Type</th><th class="num">Games</th><th class="num">W-L</th><th class="num">Win %</th><th>In the score</th></tr></thead><tbody>
-    ${[["Official event quals", f.recordQ, "1.5×, recent weighted up"], ["Official playoffs", f.recordP, "1.5×, recent weighted up"], ["Community events", f.recordC, "1×"], ["Ranked ladder", [f.p.st?.ranked?.[1] ?? f.recordR[0], f.p.st?.ranked?.[2] ?? f.recordR[1]], "35%"], ["Casual multiplayer", [f.p.st?.multi?.[1] || 0, f.p.st?.multi?.[2] || 0], "15%"], ["Solo", [f.p.st?.solo?.[1] || 0, f.p.st?.solo?.[2] || 0], "experience only"]].map(([l, r, w]) => `<tr><td>${l}</td><td class="num mono">${fmt(r[0] + r[1])}</td><td class="num mono">${fmt(r[0])}-${fmt(r[1])}</td><td class="num mono">${r[0] + r[1] ? pct(r[0] / (r[0] + r[1])) : "—"}</td><td class="dim">${w}</td></tr>`).join("")}
+    ${[["Official event quals", f.recordQ, "1.5×, recent weighted up"], ["Official playoffs", f.recordP, "1.5×, recent weighted up"], ["Community events", f.recordC, "1×"], ["Ranked ladder", [f.p.st?.ranked?.[1] ?? f.recordR[0], f.p.st?.ranked?.[2] ?? f.recordR[1]], "every match counts; ladder rank only 4%"], ["Casual multiplayer", [f.p.st?.multi?.[1] || 0, f.p.st?.multi?.[2] || 0], "every match counts (junk games left out)"], ["Solo", [f.p.st?.solo?.[1] || 0, f.p.st?.solo?.[2] || 0], "experience only"]].map(([l, r, w]) => `<tr><td>${l}</td><td class="num mono">${fmt(r[0] + r[1])}</td><td class="num mono">${fmt(r[0])}-${fmt(r[1])}</td><td class="num mono">${r[0] + r[1] ? pct(r[0] / (r[0] + r[1])) : "—"}</td><td class="dim">${w}</td></tr>`).join("")}
     </tbody></table>
     ${H.cEvents.length ? (SHOWC ? `<div class="sub">Community events <span class="c">${H.cEvents.length} events · games ${f.recordC[0]}-${f.recordC[1]}</span></div><table class="mini"><thead><tr><th>Event</th><th>Team</th><th class="num">Finish</th><th class="num">Games</th></tr></thead><tbody>${H.cEvents.map((e) => { const g = H.cGames.filter((x) => x.h === e.h); return `<tr><td>${esc(cleanName(e.h.parent))} <span class="dim">${e.h.date ? dateStr(e.h.date) : ""}</span></td><td class="mute">${esc(e.team)}</td><td class="num mono">${e.place ? (e.place === 1 ? "<b style='color:var(--gold)'>Won</b>" : ordinal(e.place)) : "—"}<span class="dim">/${e.of}</span></td><td class="num mono">${g.filter((x) => x.res === "W").length}-${g.filter((x) => x.res === "L").length}</td></tr>`; }).join("")}</tbody></table>`
       : `<p class="note" style="margin-top:12px">Also played ${H.cEvents.length} community event${H.cEvents.length > 1 ? "s" : ""} (games ${f.recordC[0]}-${f.recordC[1]}), counted in the score. Turn on "Show community events" in the Events tab to list them.</p>`) : ""}
