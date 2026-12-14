@@ -883,7 +883,9 @@ const SPECS = {"1114":[4.02,9.98,8,80,40,20,1.27,0],"118":[4.4,10.5,9,46,24,11,3
 // against a robot, and a small ridge pull so 31 robots can't overfit. Checked by leaving each robot out in turn.
 const SPECK = [["fire", "Fire rate", "shots/s", 5], ["intake", "Intake rate", "balls/s", 4], ["cap", "Hopper", "balls", 3], ["turn", "Turn rate", "rad/s", 1], ["accel", "Acceleration", "m/s²", 2]];
 const ROBFIT = (() => {
-  const rows = ROBOTS.filter((r) => SPECS[r.team]).map((r) => ({ r, x: SPECK.map((k) => SPECS[r.team][k[3]]), y: r.rscore, w: r.edgeN / (r.edgeN + 150) }));
+  // Robots with no shooter (fire rate 0, e.g. 74152's hoarder/feeder) play a different game: a sum of shooter-robot
+  // stats can't value them, so they're left out of the fit and rated only by how they actually play.
+  const rows = ROBOTS.filter((r) => SPECS[r.team] && SPECS[r.team][5] > 0).map((r) => ({ r, x: SPECK.map((k) => SPECS[r.team][k[3]]), y: r.rscore, w: r.edgeN / (r.edgeN + 150) }));
   if (rows.length < 10) return null;
   const sw = rows.reduce((s, q) => s + q.w, 0), mu = SPECK.map((_, j) => rows.reduce((s, q) => s + q.w * q.x[j], 0) / sw);
   const sdv = SPECK.map((_, j) => Math.sqrt(rows.reduce((s, q) => s + q.w * (q.x[j] - mu[j]) ** 2, 0) / sw) || 1);
@@ -902,7 +904,7 @@ const ROBFIT = (() => {
   let le = 0; rows.forEach((q, i) => { const f = fit(all.filter((k) => k !== i)); le += q.w * (q.y - f.p(Z[i])) ** 2; });
   const loo = Math.sqrt(le / sw);
   const per = F.b.map((v, j) => v / sdv[j]), c0 = F.b0 - F.b.reduce((a, v, j) => a + (v * mu[j]) / sdv[j], 0);
-  const pred = (t) => (SPECS[t] ? c0 + SPECK.reduce((a, k, j) => a + per[j] * SPECS[t][k[3]], 0) : null);
+  const pred = (t) => (SPECS[t] && SPECS[t][5] > 0 ? c0 + SPECK.reduce((a, k, j) => a + per[j] * SPECS[t][k[3]], 0) : null);
   ROBOTS.forEach((r) => { r.spec = pred(r.team); r.est = r.spec == null ? r.rscore : (r.edgeN * r.rscore + 150 * r.spec) / (r.edgeN + 150); });
   return { per, step: F.b, c0, mu, sdv, loo, base, r2: 1 - (loo * loo) / (base * base), n: rows.length, pred };
 })();
@@ -1859,7 +1861,7 @@ function specCard() {
       <p class="chartcap">Bar = points of robot score for one typical step in that stat (one standard deviation across robots). Every stat adds on its own: fire rate isn't a multiplier. ${zero.length ? `Top speed, shooting on the move, climb and ${zero.join(", ")} added nothing once the rest were in, so they're left at 0.` : "Top speed, shooting on the move and climb added nothing once the rest were in."} Specs alone get within about ${fmt(F.loo, 1)} points of a robot's rating (vs ${fmt(F.base, 1)} knowing nothing), checked by leaving each robot out of the fit: they explain about ${pct(Math.max(0, F.r2))} of the difference between robots. The rest is how it plays in practice.</p></div>
       <div style="overflow:auto"><table class="mini"><thead><tr><th>Robot</th><th class="num" title="Shots per second">Fire</th><th class="num" title="Balls per second">Intake</th><th class="num">Hopper</th><th class="num" title="rad/s">Turn</th><th class="num" title="m/s²">Accel</th><th class="num" title="What the specs alone predict">Specs say</th><th class="num">Rated</th></tr></thead><tbody>
       ${rows.map((r) => { const s = SPECS[r.team], gap = r.rscore - r.spec; return `<tr data-robopen="${r.team}" style="cursor:pointer"><td><b>${r.team}</b> <span class="mute rname">${esc(robotName(r.team))}</span>${r.isNew ? ' <span class="chip acc" style="padding:1px 5px">NEW</span>' : ""}</td><td class="num mono">${fmt(s[5], s[5] % 1 ? 1 : 0)}</td><td class="num mono">${s[4]}</td><td class="num mono">${s[3]}</td><td class="num mono">${fmt(s[1], 1)}</td><td class="num mono">${fmt(s[2], 1)}</td><td class="num mono"><b>${Math.round(r.spec)}</b></td><td class="num">${scChip(r.rscore)} <span class="mono ${gap > 4 ? "up" : gap < -4 ? "down" : "dim"}" style="font-size:11px">${gap > 0 ? "+" : ""}${Math.round(gap)}</span></td></tr>`; }).join("")}
-      </tbody></table><p class="chartcap">Green = plays better than its specs, red = worse. New robots lean on "specs say" in practice advice until they have real games.</p></div>
+      </tbody></table><p class="chartcap">Green = plays better than its specs, red = worse. New robots lean on "specs say" in practice advice until they have real games. ${ROBOTS.filter((r) => SPECS[r.team] && !(SPECS[r.team][5] > 0)).map((r) => `<b>${r.team}</b>`).join(", ")} ${ROBOTS.some((r) => SPECS[r.team] && !(SPECS[r.team][5] > 0)) ? "has no shooter (it hoards and feeds with a huge hopper and fast intake), so the equation doesn't apply to it; it's rated only on how it actually plays." : ""}</p></div>
     </div></div>`;
 }
 function myRobotsSection(mine, allowed) {
