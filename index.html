@@ -501,7 +501,7 @@ const OPR = MR;
 /* ── 2b. Every match in time order, then Match rating (plus-minus) and Elo ──
    Backtested on ~52,000 matches: rating drivers on the winning margin predicts winners far better
    than rating them on points scored (75% vs 64% on the Corgi Cup), since it counts the opponents too. */
-const ALLM = (() => {
+const ALLM_RAW = (() => {
   const out = [], seen = new Set(), key = (t, a, b) => Math.round(t / 1000) + "|" + [...a].sort().join(",") + "|" + [...b].sort().join(",");
   const add = (t, red, blue, rs, bs, kind) => { red = red.filter(Boolean); blue = blue.filter(Boolean); if (!red.length || !blue.length || rs == null) return; const k = key(t, red, blue); if (seen.has(k)) return; seen.add(k); out.push({ t, red, blue, rs, bs, kind }); };
   for (const h of HIST) {
@@ -515,6 +515,10 @@ const ALLM = (() => {
   }
   return out.sort((a, b) => a.t - b.t);
 })();
+// 3v3-only switch for the match models. Off: backtested on later matches, 3v3-only called 73.6% of 3v3 winners vs
+// 77.3% using every mode (2v2 games say a lot about a driver, and dropping them leaves too little data on most).
+const ALLM_ALL = ALLM_RAW, ONLY3 = false;
+const ALLM = ONLY3 ? ALLM_ALL.filter((m) => m.red.length === 3 && m.blue.length === 3) : ALLM_ALL;
 // Each driver's own bad games: a match where they did far worse than they normally do is left out of THEIR numbers
 // (match rating, adjusted scoring, Elo). "Far worse" = how they did vs what the model expected falls below their own
 // lower fence (Q1 − 1.5×IQR of their matches) and below expectation. Needs 12+ matches. Teammates and opponents keep
@@ -612,23 +616,35 @@ const SCO = (() => {
    red minus blue. Drivers and robots are solved together, so a robot only gets credit for winning by more than its
    drivers' skill explains (a robot that good drivers favour doesn't look good just because of who drives it).
    Robots nobody recorded count as an average robot. Date-weighted, event games 2×. */
+// Learning: drivers new to a robot play it worse. Without this, a brand-new robot (driven only by people on their
+// first games with it) gets blamed for their learning. One shared term per experience band, solved with everything
+// else; 150+ games is the reference (0). A robot's number is then what it adds once you know it.
+const LBANDS = [[0, 10, "under 10"], [10, 30, "10–29"], [30, 75, "30–74"], [75, 150, "75–149"]];
+const LBK = (g) => { const i = LBANDS.findIndex(([lo, hi]) => g >= lo && g < hi); return i < 0 ? 4 : i; };
+const TRK = new Map(), trackedOn = (n, t) => { const k = n + "|" + t; if (!TRK.has(k)) TRK.set(k, (D.profiles[n]?.recent || []).map((r) => (Array.isArray(r) ? [r[0], r[1]] : [r.at, r.team])).filter((r) => r[1] === t).map((r) => r[0]).sort((x, y) => x - y)); return TRK.get(k); };
 const ROBM = (() => {
   const rows = [];
   for (const m of ALLM) {
     if (m.red.length !== 3 || m.blue.length !== 3 || m.rs === m.bs) continue;
     const rb = LINEUP(m); if (!rb.size) continue;
-    rows.push({ red: m.red, blue: m.blue, rbots: m.red.map((n) => rb.get(n)).filter((t) => t != null), bbots: m.blue.map((n) => rb.get(n)).filter((t) => t != null), y: (m.rs - m.bs) / 3, w: rw(m.t) * (m.kind === "event" || m.kind === "comm" ? 2 : 1) });
+    // How practised each driver is on the robot they drove (their games on it, from frsim's own stats)
+    // (no entry for a robot = no games on it yet when their stats were read: counts as brand new to it)
+    // Their games on it at the time of this match: lifetime games × the share of their tracked games on it that came
+    // before this one (so a robot's early games count as early, even for people who've played it a lot since).
+    const lr = (ns) => ns.map((n) => { const t = rb.get(n), st = D.profiles[n]?.rb; if (t == null || !st?.length) return -1; const life = st.find((x) => x[0] === t)?.[1] || 0, ts = trackedOn(n, t); if (!ts.length) return LBK(life); let k = 0; while (k < ts.length && ts[k] < m.t - 1000) k++; return LBK(Math.round((life * (k + 0.5)) / ts.length)); }).filter((b) => b >= 0);
+    rows.push({ red: m.red, blue: m.blue, rbots: m.red.map((n) => rb.get(n)).filter((t) => t != null), bbots: m.blue.map((n) => rb.get(n)).filter((t) => t != null), rl: lr(m.red), bl: lr(m.blue), y: (m.rs - m.bs) / 3, w: rw(m.t) * (m.kind === "event" || m.kind === "comm" ? 2 : 1) });
   }
   const drv = new Map(), rob = new Map(), pred = rows.map(() => 0), byD = new Map(), byR = new Map(), push = (mp, k, v) => (mp.get(k) || mp.set(k, []).get(k)).push(v);
-  rows.forEach((r, i) => { r.red.forEach((n) => push(byD, n, [i, 1 / 3])); r.blue.forEach((n) => push(byD, n, [i, -1 / 3])); r.rbots.forEach((t) => push(byR, t, [i, 1 / 3])); r.bbots.forEach((t) => push(byR, t, [i, -1 / 3])); });
+  const byL = new Map(), lrn = new Map();
+  rows.forEach((r, i) => { r.red.forEach((n) => push(byD, n, [i, 1 / 3])); r.blue.forEach((n) => push(byD, n, [i, -1 / 3])); r.rbots.forEach((t) => push(byR, t, [i, 1 / 3])); r.bbots.forEach((t) => push(byR, t, [i, -1 / 3])); r.rl.forEach((b) => b < 4 && push(byL, b, [i, 1 / 3])); r.bl.forEach((b) => b < 4 && push(byL, b, [i, -1 / 3])); });
   const solve = (by, x, lam) => { for (const [k, ri] of by) { const xk = x.get(k) || 0; let num = 0, den = lam; for (const [i, c] of ri) { const w = rows[i].w; num += w * c * (rows[i].y - (pred[i] - c * xk)); den += w * c * c; } const nx = num / den, d = nx - xk; if (d) { for (const [i, c] of ri) pred[i] += c * d; x.set(k, nx); } } };
-  for (let it = 0; it < 30; it++) { solve(byD, drv, 2); solve(byR, rob, 6); }
+  for (let it = 0; it < 30; it++) { solve(byD, drv, 2); solve(byR, rob, 6); solve(byL, lrn, 50); }
   // centre robots on the play-weighted average robot
   const n = new Map(), wsum = new Map(); byR.forEach((ri, t) => { n.set(t, ri.length); wsum.set(t, ri.reduce((s, [i]) => s + rows[i].w, 0)); });
   const tw = [...wsum.values()].reduce((s, v) => s + v, 0) || 1, avg = [...rob].reduce((s, [t, v]) => s + v * wsum.get(t), 0) / tw;
   rob.forEach((v, t) => rob.set(t, v - avg));
   const sigma = Math.sqrt(rows.reduce((s, r, i) => s + r.w * (r.y - pred[i]) ** 2, 0) / (rows.reduce((s, r) => s + r.w, 0) || 1));
-  return { rob, n, wsum, drv, rows: rows.length, sigma };
+  return { rob, n, wsum, drv, rows: rows.length, sigma, lrn: LBANDS.map((_, b) => lrn.get(b) || 0), lrnN: LBANDS.map((_, b) => (byL.get(b) || []).length) };
 })();
 
 /* ───────────────── 3. Every known driver + one global scout score ───────────────── */
@@ -1479,7 +1495,7 @@ function divStandings() {
 function overviewCharts() {
   const m = meF(), inF = m && field.includes(m);
   const meta = [...ROBOTS].filter((r) => r.use7 > 0).sort((a, b) => b.use7 - a.use7).slice(0, 10);
-  const since = NOW - 30 * DAY, times = []; for (const x of ALLM) if (x.t >= since && x.kind !== "event") times.push(x.t);
+  const since = NOW - 30 * DAY, times = []; for (const x of ALLM_ALL) if (x.t >= since && x.kind !== "event") times.push(x.t);
   return `<section><div class="grid" style="grid-template-columns:1.25fr 1fr">
     <div class="card"><h3>Scout score spread <span class="sp">${fmt(field.length)} drivers${EV ? " in this field" : ""}</span></h3>${histChart(field.map((f) => f.score), { lo: 0, hi: 100, bins: 20, mark: inF ? m.score : null, markLabel: inF ? `You · ${m.score}` : "", label: (a, b) => `Scout ${a}–${b - 1}` })}
       <p class="chartcap">${inF ? `You're ahead of ${pct(1 - (field.indexOf(m) + 1) / field.length)} of ${EV ? "this field" : "every driver"}. ` : ""}50 is the median driver; the long right tail is where the elite live.</p></div>
@@ -1975,7 +1991,7 @@ function vRobotRank() {
   ${specCard()}
   <div class="card" style="overflow:auto"><table class="mini">${head}<tbody>${ROBOTS.map((r) => row(r) + (ROBOPEN === r.team ? `<tr><td colspan="${cols}" style="white-space:normal;padding:0 0 12px">${robotReview(r)}</td></tr>` : "")).join("")}</tbody></table></div>
   ${newRobots()}
-  <p class="note">Ranked from ${fmt(ROBM.rows)} 3v3 matches: ranked, casual and event games (junk casual games left out; 1v1 and 2v2 don't count). Every match's winning margin is split between the drivers and their robots and solved for all of them at once, so a robot only gets credit for winning by more than its drivers' skill explains. Ranked games list every player's robot; in other games only the robots players recorded count, and the rest count as an average robot. <b>Adds</b> = margin points per robot vs the average robot. Robot score: 60 = average, 15 points per standard deviation. Tiers: S 80+, A 65+, B 50+, C 35+. Click a robot for its review.</p>`;
+  <p class="note">Drivers new to a robot play it worse (about ${fmt(-ROBM.lrn[0])} margin points per robot in their first 10 games on it, counted at the time of each match), and that's credited to the driver's learning, not the robot, so a brand-new robot isn't blamed for everyone still figuring it out. Ranked from ${fmt(ROBM.rows)} 3v3 matches: ranked, casual and event games (junk casual games left out; 1v1 and 2v2 don't count). Every match's winning margin is split between the drivers and their robots and solved for all of them at once, so a robot only gets credit for winning by more than its drivers' skill explains. Ranked games list every player's robot; in other games only the robots players recorded count, and the rest count as an average robot. <b>Adds</b> = margin points per robot vs the average robot. Robot score: 60 = average, 15 points per standard deviation. Tiers: S 80+, A 65+, B 50+, C 35+. Click a robot for its review.</p>`;
 }
 const when = (t) => new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const newChip = (r) => (r?.isNew ? ' <span class="chip acc" style="font-size:10px;padding:1px 7px" title="First seen in the last 10 days">NEW</span>' : "") + (r?.thin ? ' <span class="chip" style="font-size:10px;padding:1px 7px" title="Fewer than 150 tracked 3v3 games: the score is a rough early estimate and will move">few games</span>' : "");
@@ -2017,7 +2033,7 @@ function vRobots() {
 }
 
 function vMethod() {
-  const L = { def: ["Defense", "How many points opponents score against you, vs what those opponents normally score (adjusted for their robots and partners). Holding a strong alliance under its usual total counts for you. frsim gives foul points to the other alliance, so fouls you give away show up here as points allowed. frsim's public data has no per-match foul breakdown, so they can't be split out further."], sco: ["Adjusted scoring", "Points you put up per match, beyond what your teammates, your robot and the level of the opponents explain. Every alliance score is split into a base per robot, what each driver adds, what each of their robots normally adds (from 3v3 and every mode where the player's record names the robot), and how much each opponent normally holds teams down, all solved together over every match. Recent and event games count most."], own: ["Own scoring", "frsim's per-driver points in each official event, with recent events counting most. One bad early event fades out after a month."], rating: ["Ranked rating", "A blend of their ladders: 3v3 counts most, 2v2 a bit less, and 1v1 much less (its rating is also scaled down), since 1v1 skill doesn't carry over fully to team play."], opr: ["Match rating", "How much they add to their alliance's winning margin, solved match by match over every game we can see (official quals, playoffs and finals, community events and their latest frsim games). Rating the margin, not just points scored, accounts for who they played against. Each match counts by its own date; 1v1s count less."], elo: ["Elo", "A rating that goes up or down after every match they play, in order, judged against how strong both sides were. Losing to a much stronger alliance (even by a lot) barely costs anything; beating one gains a lot. Half win/loss, half winning margin. Event games move it more, 1v1s less."], results: ["Tournament results", "Qual-ranking percentile and playoff depth in every official event, community tournament placings at a third of the weight, plus division wins and finals. Adjusted for opponents: a tough qual schedule lifts your rank, and a playoff exit to a much stronger alliance counts up to two places better. Recent tournaments count most."], win: ["Win rate (shown, not scored)", "Game by game over official events (1.5×), community events and their latest frsim matches, each weighted by its date; 1v1s count less."], exp: ["Experience", "Lifetime REBUILT matches, hours played and events entered (official ones count double)."], form: ["Recent form (shown, not scored)", "Results of their latest 20 frsim matches, newest counted most, plus their 3v3 rating trend."] };
+  const L = { def: ["Defense", "How many points opponents score against you, vs what those opponents normally score (adjusted for their robots and partners). Holding a strong alliance under its usual total counts for you. frsim gives foul points to the other alliance, so fouls you give away show up here as points allowed. frsim's public data has no per-match foul breakdown, so they can't be split out further."], sco: ["Adjusted scoring", "Points you put up per match, beyond what your teammates, your robot and the level of the opponents explain. Every alliance score is split into a base per robot, what each driver adds, what each of their robots normally adds (from 3v3 and every mode where the player's record names the robot), and how much each opponent normally holds teams down, all solved together over every match. Recent and event games count most."], own: ["Own scoring", "frsim's per-driver points in each official event, with recent events counting most. One bad early event fades out after a month."], rating: ["Ranked rating", "A blend of their ladders: 3v3 counts most, 2v2 a bit less, and 1v1 much less (its rating is also scaled down), since 1v1 skill doesn't carry over fully to team play."], opr: ["Match rating", "How much they add to their alliance's winning margin, solved match by match over every game we can see (official quals, playoffs and finals, community events and their latest frsim games). Rating the margin, not just points scored, accounts for who they played against. Each match counts by its own date; Only 3v3 matches count."], elo: ["Elo", "A rating that goes up or down after every match they play, in order, judged against how strong both sides were. Losing to a much stronger alliance (even by a lot) barely costs anything; beating one gains a lot. Half win/loss, half winning margin. Event games move it more, 1v1s less."], results: ["Tournament results", "Qual-ranking percentile and playoff depth in every official event, community tournament placings at a third of the weight, plus division wins and finals. Adjusted for opponents: a tough qual schedule lifts your rank, and a playoff exit to a much stronger alliance counts up to two places better. Recent tournaments count most."], win: ["Win rate (shown, not scored)", "Game by game over official events (1.5×), community events and their latest frsim matches, each weighted by its date; Only 3v3 matches count."], exp: ["Experience", "Lifetime REBUILT matches, hours played and events entered (official ones count double)."], form: ["Recent form (shown, not scored)", "Results of their latest 20 frsim matches, newest counted most, plus their 3v3 rating trend."] };
   return `<section><div class="method">
     <div class="card"><h3>How the scout score works</h3>${Object.entries(W).filter(([, w]) => w).map(([k, w]) => `<div class="wt"><div class="p">${Math.round(w * 100)}%</div><div><b>${L[k][0]}</b><span>${L[k][1]}</span></div></div>`).join("")}
       <div class="wt"><div class="p" style="color:var(--dim)">0%</div><div><b>Blocks</b><span>Ignored on purpose. Blocking shots doesn't move the scout score at all.</span></div></div>
