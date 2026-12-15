@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="pre-v" content="dev">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FRS Scout</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -47,6 +48,10 @@ header{position:sticky;top:0;z-index:20;background:#0a0d12;border-bottom:2px sol
 .brand small{display:block;font:600 10px var(--sans);color:var(--mute);letter-spacing:1.6px;margin-top:4px}
 nav{display:flex;gap:0;margin-left:10px;overflow-x:auto;scrollbar-width:none;min-width:0}
 nav::-webkit-scrollbar{display:none}
+nav{scroll-behavior:smooth;flex:1}nav button{white-space:nowrap;flex:none}
+.navwrap{display:flex;align-items:stretch;flex:1 1 auto;min-width:0;position:relative}
+.navarr{flex:none;width:28px;border:0;background:var(--bg);color:var(--chalk);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;z-index:1}
+.navarr:hover{color:var(--acc)}.navarr[hidden]{display:none}
 nav button{background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:0 12px;color:var(--mute);font:700 15px var(--cond);letter-spacing:1px;text-transform:uppercase;cursor:pointer;white-space:nowrap;transition:color .15s,border-color .15s}
 nav button:hover{color:var(--text)}
 nav button.on{color:var(--acc);border-bottom-color:var(--acc)}
@@ -301,7 +306,7 @@ tr.me td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
 @media (max-width:980px){
   .k4{grid-template-columns:repeat(2,1fr)}.alliances{grid-template-columns:repeat(2,1fr)}.method{grid-template-columns:1fr}.metrics{grid-template-columns:1fr}
   .hb{grid-template-columns:110px 1fr 56px}.mehero,.sw{grid-template-columns:1fr}.pred{grid-template-columns:1fr}.grid[style]{grid-template-columns:1fr !important}
-  .hbar{flex-wrap:wrap;height:auto;padding:10px 0 0;gap:10px}nav{display:flex !important;order:3;width:100%;overflow-x:auto;margin:0}nav button{white-space:nowrap;padding:10px 10px}
+  .hbar{flex-wrap:wrap;height:auto;padding:10px 0 0;gap:10px}.navwrap{order:3;width:100%;flex-basis:100%}nav{display:flex !important;overflow-x:auto;margin:0}nav button{white-space:nowrap;padding:10px 10px}
   .wrap{padding:0 18px}.hero h1,.robots .rhead h1{font-size:42px}.count{margin-left:0;text-align:left}.bigrank{font-size:48px}
 }
 </style>
@@ -310,7 +315,7 @@ tr.me td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
 <header><div class="wrap hbar">
   <div class="brand"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0b0e14" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20l4-9 5 4 5-11 4 16"/></svg></div>
     <div>FRS Scout<small>FRS SIMULATOR · REBUILT</small></div></div>
-  <nav id="nav"></nav>
+  <div class="navwrap"><button class="navarr l" id="navl" aria-label="Scroll tabs left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><nav id="nav"></nav><button class="navarr r" id="navr" aria-label="Scroll tabs right"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div>
   <div class="hright"><button class="mebtn" id="mebtn"></button><span class="pill" id="fresh"></span></div>
 </div></header>
 
@@ -322,6 +327,7 @@ tr.me td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
 <footer class="wrap" id="foot"></footer>
 
 <script src="data.js"></script>
+<script src="pre.js" onerror="void 0"></script>
 <script>
 "use strict";
 const D = window.SCOUT_DATA;
@@ -452,7 +458,12 @@ for (const h of histSorted) {
 // Every match we know about becomes two rows (one per alliance): the drivers on it and the points it scored.
 // A ridge regression then finds how many points each driver adds. Each match is weighted by its own date
 // (full weight today, 1/10 from a month old), and 1v1 games count less than team games.
-const MR = (() => {
+// The heavy rating fits (about 12 s in a browser) are run once on GitHub each time the data updates and shipped in
+// pre.js. They're used only when they were built from this exact data (same fetch time) by this exact model code
+// (PRE_V, a hash of it set by precompute.mjs); otherwise everything is computed here as before.
+const unMap = (o) => (o && typeof o === "object" ? (o.__m ? new Map(o.__m.map(([k, v]) => [k, unMap(v)])) : Array.isArray(o) ? o.map(unMap) : Object.fromEntries(Object.entries(o).map(([k, v]) => [k, unMap(v)]))) : o);
+const PRE = (() => { const p = window.SCOUT_PRE; if (!p || p.at !== D.fetchedAt || p.v !== document.querySelector("meta[name=pre-v]")?.content) return null; return unMap(p.d); })();
+const MR = PRE ? PRE.MR : (() => {
   const rows = [], seenM = new Set();
   const push = (ps, score, w) => { ps = ps.filter(Boolean); if (ps.length && score != null && w > 0) rows.push([ps, score, w]); };
   for (const h of HIST) {
@@ -537,7 +548,7 @@ const fitPM = (skip) => {
   }
   return { rows, pred, byP, x, cnt, wsum };
 };
-const OUTL = (() => {
+const OUTL = PRE ? Object.assign(new Map(), { n: PRE.OUTLn }) : (() => {
   const { rows, pred, byP } = fitPM(null), out = new Map(), nOut = new Map();
   for (const [p, ri] of byP) {
     if (ri.length < 12) continue;
@@ -547,11 +558,11 @@ const OUTL = (() => {
   }
   out.n = nOut; return out;
 })();
-const PM = (() => {
+const PM = PRE ? PRE.PM : (() => {
   const { x, cnt, wsum } = fitPM(OUTL);
   const out = {}; x.forEach((v, p) => (out[p] = { opr: v, n: cnt.get(p), w: wsum.get(p) })); return out;
 })();
-const ELO = (() => {
+const ELO = PRE ? PRE.ELO : (() => {
   // Elo over every match in order: alliance = average of its drivers; event games move it 1.5×, 1v1s 0.25×.
   // Opponent strength counts fully: the result is judged against what the two sides' ratings expected, so losing
   // (even badly) to a much stronger alliance costs little, and beating one gains a lot. Half the outcome is win/loss,
@@ -594,7 +605,7 @@ const LINEUP = (() => {
   }
   return (m) => { const rb = new Map(); for (const [at, o, t] of bot.get([...m.red, ...m.blue].sort().join(",")) || []) if (Math.abs(at - m.t) < 15 * 60e3) rb.set(o, t); return rb; };
 })();
-const SCO = (() => {
+const SCO = PRE ? PRE.SCO : (() => {
   const rows = [];
   ALLM.forEach((m, mi) => {
     const rb = LINEUP(m), sk = OUTL.get(mi);
@@ -622,7 +633,7 @@ const SCO = (() => {
 const LBANDS = [[0, 10, "under 10"], [10, 30, "10–29"], [30, 75, "30–74"], [75, 150, "75–149"]];
 const LBK = (g) => { const i = LBANDS.findIndex(([lo, hi]) => g >= lo && g < hi); return i < 0 ? 4 : i; };
 const TRK = new Map(), trackedOn = (n, t) => { const k = n + "|" + t; if (!TRK.has(k)) TRK.set(k, (D.profiles[n]?.recent || []).map((r) => (Array.isArray(r) ? [r[0], r[1]] : [r.at, r.team])).filter((r) => r[1] === t).map((r) => r[0]).sort((x, y) => x - y)); return TRK.get(k); };
-const ROBM = (() => {
+const ROBM = PRE ? PRE.ROBM : (() => {
   const rows = [];
   for (const m of ALLM) {
     if (m.red.length !== 3 || m.blue.length !== 3 || m.rs === m.bs) continue;
@@ -1232,18 +1243,23 @@ const save = () => { localStorage.setItem("scout-compare", JSON.stringify(CMP));
 
 function navHtml() {
   const g = groupTab();
-  const items = [["rankings", "Rankings"], ["me", "You"], ["events", "Events"], ["overview", "Overview"], ...(g ? [["groups", g]] : []), ["drivers", "Drivers"], ["compare", "Compare"], ["builder", "Alliance builder"], ["predict", "Predict"], ["robots", "Robots"], ...(g ? [] : [["picks", "Pick list"]]), ["method", "Method"]];
+  const items = [["rankings", "Rankings"], ["me", "You"], ["events", "Events"], ["overview", "Overview"], ...(g ? [["groups", g]] : []), ["drivers", "Drivers"], ["compare", "Compare"], ["builder", "Alliance builder"], ["predict", "Predict"], ["selection", "Alliance selection"], ["robots", "Robots"], ...(g ? [] : [["picks", "Pick list"]]), ["method", "Method"]];
   if (view === "groups" && !g) view = "overview";
   return items.map(([k, l]) => `<button data-v="${k}" class="${view === k ? "on" : ""}">${l}</button>`).join("");
 }
+function navArrows() {
+  const n = $("#nav"), l = $("#navl"), r = $("#navr"); if (!n) return;
+  l.hidden = n.scrollLeft <= 2; r.hidden = n.scrollLeft + n.clientWidth >= n.scrollWidth - 2;
+}
 function render() {
   $("#nav").innerHTML = navHtml();
+  { const n = $("#nav"), on = n.querySelector(".on"); if (on && (on.offsetLeft < n.scrollLeft || on.offsetLeft + on.offsetWidth > n.scrollLeft + n.clientWidth)) n.scrollTo({ left: on.offsetLeft - n.clientWidth / 2 + on.offsetWidth / 2, behavior: "instant" }); requestAnimationFrame(navArrows); }
   const m = meF();
   $("#mebtn").className = "mebtn" + (m ? "" : " unset");
   $("#mebtn").innerHTML = m ? `<span class="av">${esc(m.name.charAt(0).toUpperCase())}</span>${esc(m.name)} <span class="mono dim">#${m.globalRank}</span>` : `<span class="av">?</span>Which driver are you?`;
   const noHero = view === "rankings" || view === "me" || view === "robots";
   if (view === "picks" && groupTab()) view = "groups";
-  $("#app").innerHTML = (noHero ? "" : hero()) + ({ rankings: vRank, me: vMe, events: vEvents, overview: vOverview, groups: vGroups, drivers: vDrivers, compare: vCompare, builder: vBuilder, predict: vPredict, picks: vPicks, robots: vRobots, method: vMethod }[view])();
+  $("#app").innerHTML = (noHero ? "" : hero()) + ({ rankings: vRank, me: vMe, events: vEvents, overview: vOverview, groups: vGroups, drivers: vDrivers, compare: vCompare, builder: vBuilder, predict: vPredict, selection: vSelection, picks: vPicks, robots: vRobots, method: vMethod }[view])();
   after();
 }
 
@@ -1826,6 +1842,100 @@ function vPredict() {
   <p class="note" style="margin-top:18px">Win chance comes from each alliance's total scout score: in backtests over tens of thousands of past matches (each predicted only from earlier data) it picked the winner far more often than predicted points. On past official quals it picks ${pct(XM.acc)}; on the Corgi Cup, predicted from data before the event, about 76%. Predicted scores use each driver's <b>xPts</b>, the points they add per match. Treat close calls as coin flips. Blocks aren't in it.</p></section>`;
 }
 
+/* ── Alliance selection prediction ──
+   1. Seeds: final qual rankings when quals are done; while they're running, current RP plus the RP each driver is
+      expected to earn from their remaining scheduled matches (win chance × winner RP + the rest × loser RP, both
+      averaged over past official quals); before any schedule exists, scout strength.
+   2. Picks: serpentine draft (1→8, 8→1, then 1→8 for the backup), each captain taking the strongest driver left.
+      Captains aren't picked by other captains: at past frsim events top seeds nearly always declined.
+   3. Playoffs: 5,000 simulated FRC double-elimination brackets (best-of-3 final) using the match predictor's win chance
+      for the 3 drivers who play (the backup sits out). */
+const RPAVG = (() => {
+  let w = 0, l = 0, n = 0;
+  for (const h of OFFICIAL_H) for (const q of h.quals) if (q.score && q.rp && q.score[0] !== q.score[1]) { const a = q.score[0] > q.score[1]; w += a ? q.rp[0] : q.rp[1]; l += a ? q.rp[1] : q.rp[0]; n++; }
+  return n ? { w: w / n, l: l / n } : { w: 4, l: 1 };
+})();
+let SELN = +(localStorage.getItem("scout-seln") || 0);
+function selSource() {
+  if (!EV || EV.style !== "frc") return null;
+  if (EV.divisions.length) { const d = divSrc(DIV); return d ? { name: d.name, rankings: d.rankings, quals: d.quals || [], alliances: d.alliances || [], sel: d.sel, pool: field } : { needDiv: true }; }
+  return { name: EV.name, rankings: EV.rankings || [], quals: EV.qualMatches || [], alliances: EV.alliances || [], sel: EV.sel, pool: field };
+}
+function predictSelection(src) {
+  const nA = EV.alliancesN || 8, size = EV.size || 3;
+  const live = EV.status !== "done" && src.pool.some((f) => f.checkedIn);
+  const pool = src.pool.filter((f) => !live || f.checkedIn !== false);
+  const inPool = new Set(pool.map((f) => f.name));
+  const played = src.quals.filter((q) => q.score), left = src.quals.filter((q) => !q.score);
+  let how, seeds;
+  const rk = src.rankings.filter((r) => !r.bot && inPool.has(r.name));
+  if (rk.length && !left.length) { how = "final qual rankings"; seeds = [...rk].sort((a, b) => a.rank - b.rank).map((r) => r.name); }
+  else if (src.quals.length) {
+    how = played.length ? `current RP + expected RP from the ${left.length} quals left` : `expected RP from the ${left.length}-match schedule`;
+    const exp = new Map(pool.map((f) => [f.name, rk.find((r) => r.name === f.name)?.rp || 0]));
+    for (const q of left) { const p = winProb(q.red, q.blue); q.red.forEach((n) => exp.has(n) && exp.set(n, exp.get(n) + p * RPAVG.w + (1 - p) * RPAVG.l)); q.blue.forEach((n) => exp.has(n) && exp.set(n, exp.get(n) + (1 - p) * RPAVG.w + p * RPAVG.l)); }
+    seeds = [...exp].sort((a, b) => b[1] - a[1] || strength(byName[b[0]]) - strength(byName[a[0]])).map(([n]) => n);
+  } else { how = "scout strength (no schedule yet)"; seeds = [...pool].sort((a, b) => strength(b) - strength(a)).map((f) => f.name); }
+  const caps = seeds.slice(0, nA), taken = new Set(caps);
+  const left2 = pool.filter((f) => !taken.has(f.name)).sort((a, b) => strength(b) - strength(a));
+  const als = caps.map((c, i) => ({ n: i + 1, captain: c, picks: [], pickRound: [] }));
+  for (let r = 0; r < size; r++) {
+    const order = r % 2 ? [...als].reverse() : als;
+    for (const a of order) { const f = left2.shift(); if (!f) break; a.picks.push(f.name); a.pickRound.push(r + 1); }
+  }
+  als.forEach((a) => { a.play = [a.captain, ...a.picks].slice(0, size); a.bench = [a.captain, ...a.picks].slice(size); });
+  // playoffs
+  const P = als.map((a) => als.map((b) => (a === b ? 0.5 : winProb(a.play, b.play))));
+  const win = als.map(() => 0), fin = als.map(() => 0), RUNS = 5000;
+  const g = (a, b) => (Math.random() < P[a][b] ? [a, b] : [b, a]);
+  const s = (i) => i < als.length ? i : null;
+  if (als.length >= 8) for (let it = 0; it < RUNS; it++) {
+    const [w1, l1] = g(0, 7), [w2, l2] = g(3, 4), [w3, l3] = g(1, 6), [w4, l4] = g(2, 5);
+    const [w5] = g(l1, l2), [w6] = g(l3, l4), [w7, l7] = g(w1, w2), [w8, l8] = g(w3, w4);
+    const [w9] = g(l7, w6), [w10] = g(l8, w5), [w11, l11] = g(w7, w8), [w12] = g(w10, w9), [w13] = g(l11, w12);
+    fin[w11]++; fin[w13]++;
+    let a = 0, b = 0; while (a < 2 && b < 2) Math.random() < P[w11][w13] ? a++ : b++;
+    win[a === 2 ? w11 : w13]++;
+  }
+  als.forEach((a, i) => { a.title = win[i] / RUNS; a.final = fin[i] / RUNS; a.str = a.play.reduce((t, n) => t + strength(byName[n]), 0); a.pts = allyPts(a.play); });
+  return { als, how, seeds, size, nA, live, poolN: pool.length, left: left2.slice(0, 10) };
+}
+function vSelection() {
+  const src = selSource();
+  const head = `<div class="sec-h"><h2>Alliance selection</h2><p>Who'll be captains, who gets picked where, and each alliance's chance to win the playoffs. Pick the event and division above.</p></div>`;
+  if (!src) return `<section>${head}<div class="empty"><h4>${EV ? "This event has no alliance selection" : "Pick an event"}</h4>${EV ? "Only FRC-style events (quals, then captains pick alliances) have one. Choose an FRC-style event in the box above." : "Choose an FRC-style event in the box above."}</div></section>`;
+  if (src.needDiv) return `<section>${head}<div class="empty"><h4>Pick a division</h4>Alliance selection happens inside each division. Choose one in the division box above.</div></section>`;
+  const R = predictSelection(src);
+  if (R.als.length < 2) return `<section>${head}<div class="empty"><h4>Not enough drivers yet</h4>Not enough drivers ${R.live ? "have checked in" : "are entered"} to fill the alliances.</div></section>`;
+  const real = new Map((src.alliances || []).map((a) => [a.n, new Set([a.captain, ...(a.picks || [])])]));
+  const nl = (n, cls = "") => `<span class="lnk ${cls}" data-p="${esc(n)}">${esc(n)}</span>${n === ME ? ' <span class="chip acc">you</span>' : ""}`;
+  const maxT = Math.max(...R.als.map((a) => a.title));
+  const rows = R.als.map((a) => {
+    const hit = real.get(a.n), mark = (n) => (hit ? (hit.has(n) ? ' <span class="up" title="Actually on this alliance">✓</span>' : "") : "");
+    return `<tr class="${[a.captain, ...a.picks].includes(ME) ? "me" : ""}"><td class="num mono dim">A${a.n}</td>
+      <td>${nl(a.captain)}${mark(a.captain)}</td>
+      ${a.picks.map((n, i) => `<td class="${i >= R.size - 1 ? "dim" : ""}">${nl(n)}${mark(n)}</td>`).join("")}
+      <td class="num mono">${fmt(a.pts)}</td>
+      <td class="num" style="min-width:120px"><div style="display:flex;align-items:center;gap:8px;justify-content:flex-end"><span class="mono">${pct(a.title)}</span><svg width="60" height="8" aria-hidden="true"><rect width="60" height="8" rx="2" fill="var(--line2)"/><rect width="${Math.max(2, (60 * a.title) / (maxT || 1))}" height="8" rx="2" fill="var(--acc)"/></svg></div></td>
+      <td class="num mono dim">${pct(a.final)}</td></tr>`;
+  }).join("");
+  const mine = R.als.find((a) => a.captain === ME || a.picks.includes(ME));
+  const youLine = ME && byName[ME] && src.pool.some((f) => f.name === ME) ? `<div class="card" style="margin-bottom:14px"><h3>You</h3>${mine ? (mine.captain === ME ? `Predicted to captain <b>Alliance ${mine.n}</b>, with ${pct(mine.title)} to win it all. The strongest drivers left when you pick are listed below.` : `Predicted pick: <b>Alliance ${mine.n}</b> (${nl(mine.captain)}'s) in round ${mine.pickRound[mine.picks.indexOf(ME)]}${mine.picks.indexOf(ME) >= R.size - 1 ? ", as the backup" : ""}.`) : `Not predicted to be picked: ${R.als.length * (R.size + 1)} of ${R.poolN} drivers make an alliance.`}</div>` : "";
+  let check = "";
+  if (real.size) {
+    let same = 0, tot = 0; R.als.forEach((a) => { const h = real.get(a.n); if (!h) return; [a.captain, ...a.picks].forEach((n) => { tot++; if (h.has(n)) same++; }); });
+    const capsHit = R.als.filter((a) => real.get(a.n)?.has(a.captain)).length;
+    check = `<span class="chip acc">Actual selection: ${capsHit} of ${R.als.length} captains and ${same} of ${tot} spots called on the right alliance (✓)</span>`;
+  }
+  return `<section>${head}${youLine}
+  <div class="card"><h3>${esc(titleCase(cleanName(src.name)))} · predicted alliances <span class="sp">seeded by ${esc(R.how)}${R.live ? " · checked-in drivers only" : ""}</span></h3>
+    ${check ? `<div style="margin-bottom:12px">${check}</div>` : ""}
+    <div style="overflow-x:auto"><table class="mini"><thead><tr><th class="num">#</th><th>Captain</th>${Array.from({ length: R.size }, (_, i) => `<th>${i === R.size - 1 ? "Backup" : "Pick " + (i + 1)}</th>`).join("")}<th class="num" title="Predicted points per match for the 3 who play">Pts</th><th class="num">Title</th><th class="num" title="Chance to reach the final">Final</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+  <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:14px">
+    <div class="card"><h3>Best left after the draft <span class="sp">by scout strength</span></h3><table class="mini"><tbody>${R.left.map((f) => `<tr><td>${nl(f.name)}</td><td class="num">${scChip(f.score)}</td></tr>`).join("") || '<tr><td class="mute">Nobody: every driver is on an alliance.</td></tr>'}</tbody></table></div>
+    <div class="card"><h3>How it's predicted</h3><p class="mute" style="margin:0;font-size:13px;line-height:1.55">Seeds come from ${esc(R.how)}. Captains then pick in a snake order (1→${R.nA}, ${R.nA}→1${R.size > 2 ? ", then 1→" + R.nA + " for the backup" : ""}), each taking the strongest driver left by scout score. Real captains pick for chemistry, friends and robots too, so treat picks as a guide. Title and final odds come from 5,000 simulated double-elimination brackets using the match predictor's win chance; the backup doesn't play.</p></div>
+  </div></section>`;
+}
 function vPicks() {
   const list = ALL.filter((f) => stars.has(f.name));
   return `<section><div class="sec-h"><h2>Your pick list</h2><p>Star drivers anywhere on the site. Saved in this browser, across every event.</p></div>
@@ -2121,6 +2231,11 @@ function spark(elo) {
 
 /* ───────────────── 8. Wiring ───────────────── */
 function go(v) { view = v; window.scrollTo(0, 0); render(); const a = $("#app"); a.classList.remove("enter"); void a.offsetWidth; a.classList.add("enter"); }
+// Top tabs: arrows at either end when there are more tabs that way, and the mouse wheel scrolls them sideways.
+{ const n = $("#nav");
+  $("#navl").onclick = () => n.scrollBy({ left: -n.clientWidth * 0.7 }); $("#navr").onclick = () => n.scrollBy({ left: n.clientWidth * 0.7 });
+  n.addEventListener("scroll", navArrows, { passive: true }); addEventListener("resize", navArrows);
+  n.addEventListener("wheel", (e) => { if (n.scrollWidth <= n.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); n.scrollBy({ left: e.deltaY, behavior: "instant" }); }, { passive: false }); }
 function after() {
   const qi = $("#q"); if (qi) qi.oninput = () => { S.q = qi.value; const pos = qi.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(pos, pos); };
   const rq = $("#rq"); if (rq) rq.oninput = () => { RK.q = rq.value; RK.limit = 200; const pos = rq.selectionStart; render(); const n = $("#rq"); n.focus(); n.setSelectionRange(pos, pos); };

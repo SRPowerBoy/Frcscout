@@ -3,3 +3,4 @@ cache/
 node_modules/
 backtest/data_pre.js
 backtest/ds.json
+_t/
