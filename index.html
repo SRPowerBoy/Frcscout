@@ -327,10 +327,15 @@ tr.me td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
 <footer class="wrap" id="foot"></footer>
 
 <script src="data.js"></script>
-<script src="pre.js" onerror="void 0"></script>
 <script>
 "use strict";
-const D = window.SCOUT_DATA;
+// Startup: the published site loads boot.js (a few hundred KB: events, light profiles and every driver's finished
+// numbers, built on GitHub by precompute.mjs) instead of the 16 MB data.js, so the first screen is up in about a second.
+// data.js then loads in the background (loadFull) for match histories, robot details and the driver panel.
+// Opened locally (no boot.js), the page loads data.js directly and computes everything itself.
+const BOOT = (() => { const b = window.SCOUT_BOOT; return b && b.v === document.querySelector("meta[name=pre-v]")?.content ? b : null; })();
+const D = BOOT ? BOOT.D : window.SCOUT_DATA;
+let FULL = !BOOT;
 // frsim lets players rename: the data already uses everyone's current name; this turns an old name into it.
 // Lucide icons (ISC licence), inlined.
 const ICONS = {"award": "<path d=\"m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526\" /> <circle cx=\"12\" cy=\"8\" r=\"6\" />", "bot": "<path d=\"M12 8V4H8\" /> <rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\" /> <path d=\"M2 14h2\" /> <path d=\"M20 14h2\" /> <path d=\"M15 13v2\" /> <path d=\"M9 13v2\" />", "check": "<path d=\"M20 6 9 17l-5-5\" />", "chevron-down": "<path d=\"m6 9 6 6 6-6\" />", "chevron-up": "<path d=\"m18 15-6-6-6 6\" />", "circle-dot": "<circle cx=\"12\" cy=\"12\" r=\"1\" /> <circle cx=\"12\" cy=\"12\" r=\"10\" />", "crown": "<path d=\"M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z\" /> <path d=\"M5 21h14\" />", "medal": "<path d=\"M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15\" /> <path d=\"M11 12 5.12 2.2\" /> <path d=\"m13 12 5.88-9.8\" /> <path d=\"M8 7h8\" /> <circle cx=\"12\" cy=\"17\" r=\"5\" /> <path d=\"M12 18v-2h-.5\" />", "search": "<path d=\"m21 21-4.34-4.34\" /> <circle cx=\"11\" cy=\"11\" r=\"8\" />", "star": "<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z\" />", "trophy": "<path d=\"M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2\" /> <path d=\"M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2\" /> <path d=\"M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3\" /> <path d=\"M4 22h16\" /> <path d=\"M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z\" /> <path d=\"M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3\" />", "x": "<path d=\"M18 6 6 18\" /> <path d=\"m6 6 12 12\" />"};
@@ -358,11 +363,12 @@ const NOW = D.fetchedAt, DAY = 864e5;
 // Recency weight: a straight line from full weight today down to 1/10 at 30 days old; anything older stays at 1/10.
 const rw = (t) => Math.max(0.1, 1 - 0.9 * Math.max(0, (NOW - (t || 0)) / DAY) / 30);
 // Profiles store their latest matches as compact arrays; turn them back into objects.
-for (const p of Object.values(D.profiles)) p.recent = (p.recent || []).map((m) => (Array.isArray(m) ? { at: m[0], team: m[1], s: m[2], a: m[3], mates: m[4] || [], foes: m[5] || [], ranked: !!m[6], event: !!m[7], bots: m[8] || null } : m));
+// (done in prepRecent below)
 // Junk casual games: someone messing around or AFK. A casual (not ranked, not event) match is dropped when the
 // player's alliance scored under half of what that player normally puts up per robot in that mode, or the other
 // alliance barely scored at all. Ranked and event matches always count.
-const JUNK = (() => {
+function prepRecent() {
+  for (const p of Object.values(D.profiles)) p.recent = (p.recent || []).map((m) => (Array.isArray(m) ? { at: m[0], team: m[1], s: m[2], a: m[3], mates: m[4] || [], foes: m[5] || [], ranked: !!m[6], event: !!m[7], bots: m[8] || null } : m));
   const sz = (m) => Math.min(3, Math.max(m.mates.length + 1, m.foes.length)), per = (m) => m.s / (m.mates.length + 1);
   const med = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor((s.length - 1) / 2)]; };
   const all = { 1: [], 2: [], 3: [] }, own = new Map();
@@ -378,7 +384,8 @@ const JUNK = (() => {
     return !bad;
   });
   return { n, of };
-})();
+}
+let JUNK = FULL ? prepRecent() : BOOT.S.JUNK;
 const PE = {};
 const ensure = (n) => (PE[n] ||= { events: [], quals: [], playoffs: [], cEvents: [], cGames: [], finals: [] });
 // Events still in progress (e.g. a live tournament) aren't in D.history yet; their played quals count too, so
@@ -462,8 +469,8 @@ for (const h of histSorted) {
 // pre.js. They're used only when they were built from this exact data (same fetch time) by this exact model code
 // (PRE_V, a hash of it set by precompute.mjs); otherwise everything is computed here as before.
 const unMap = (o) => (o && typeof o === "object" ? (o.__m ? new Map(o.__m.map(([k, v]) => [k, unMap(v)])) : Array.isArray(o) ? o.map(unMap) : Object.fromEntries(Object.entries(o).map(([k, v]) => [k, unMap(v)]))) : o);
-const PRE = (() => { const p = window.SCOUT_PRE; if (!p || p.at !== D.fetchedAt || p.v !== document.querySelector("meta[name=pre-v]")?.content) return null; return unMap(p.d); })();
-const MR = PRE ? PRE.MR : (() => {
+const PRE = BOOT ? unMap(BOOT.pre) : null;
+const MR = BOOT ? {} : (() => {
   const rows = [], seenM = new Set();
   const push = (ps, score, w) => { ps = ps.filter(Boolean); if (ps.length && score != null && w > 0) rows.push([ps, score, w]); };
   for (const h of HIST) {
@@ -512,7 +519,7 @@ const OPR = MR;
 /* ── 2b. Every match in time order, then Match rating (plus-minus) and Elo ──
    Backtested on ~52,000 matches: rating drivers on the winning margin predicts winners far better
    than rating them on points scored (75% vs 64% on the Corgi Cup), since it counts the opponents too. */
-const ALLM_RAW = (() => {
+function buildALLM() {
   const out = [], seen = new Set(), key = (t, a, b) => Math.round(t / 1000) + "|" + [...a].sort().join(",") + "|" + [...b].sort().join(",");
   const add = (t, red, blue, rs, bs, kind) => { red = red.filter(Boolean); blue = blue.filter(Boolean); if (!red.length || !blue.length || rs == null) return; const k = key(t, red, blue); if (seen.has(k)) return; seen.add(k); out.push({ t, red, blue, rs, bs, kind }); };
   for (const h of HIST) {
@@ -525,11 +532,12 @@ const ALLM_RAW = (() => {
     if (!event && foes.length) add(at, [owner, ...mates], foes, s, a, ranked ? "ranked" : "casual");
   }
   return out.sort((a, b) => a.t - b.t);
-})();
+}
 // 3v3-only switch for the match models. Off: backtested on later matches, 3v3-only called 73.6% of 3v3 winners vs
 // 77.3% using every mode (2v2 games say a lot about a driver, and dropping them leaves too little data on most).
-const ALLM_ALL = ALLM_RAW, ONLY3 = false;
-const ALLM = ONLY3 ? ALLM_ALL.filter((m) => m.red.length === 3 && m.blue.length === 3) : ALLM_ALL;
+let ALLM_ALL = [], ALLM = []; const ONLY3 = false;
+const setALLM = () => { ALLM_ALL = buildALLM(); ALLM = ONLY3 ? ALLM_ALL.filter((m) => m.red.length === 3 && m.blue.length === 3) : ALLM_ALL; };
+if (FULL) setALLM();
 // Each driver's own bad games: a match where they did far worse than they normally do is left out of THEIR numbers
 // (match rating, adjusted scoring, Elo). "Far worse" = how they did vs what the model expected falls below their own
 // lower fence (Q1 − 1.5×IQR of their matches) and below expectation. Needs 12+ matches. Teammates and opponents keep
@@ -548,7 +556,7 @@ const fitPM = (skip) => {
   }
   return { rows, pred, byP, x, cnt, wsum };
 };
-const OUTL = PRE ? Object.assign(new Map(), { n: PRE.OUTLn }) : (() => {
+const OUTL = BOOT ? Object.assign(new Map(), { n: new Map() }) : (() => {
   const { rows, pred, byP } = fitPM(null), out = new Map(), nOut = new Map();
   for (const [p, ri] of byP) {
     if (ri.length < 12) continue;
@@ -558,11 +566,11 @@ const OUTL = PRE ? Object.assign(new Map(), { n: PRE.OUTLn }) : (() => {
   }
   out.n = nOut; return out;
 })();
-const PM = PRE ? PRE.PM : (() => {
+const PM = BOOT ? {} : (() => {
   const { x, cnt, wsum } = fitPM(OUTL);
   const out = {}; x.forEach((v, p) => (out[p] = { opr: v, n: cnt.get(p), w: wsum.get(p) })); return out;
 })();
-const ELO = PRE ? PRE.ELO : (() => {
+const ELO = BOOT ? { R: new Map(), N: new Map() } : (() => {
   // Elo over every match in order: alliance = average of its drivers; event games move it 1.5×, 1v1s 0.25×.
   // Opponent strength counts fully: the result is judged against what the two sides' ratings expected, so losing
   // (even badly) to a much stronger alliance costs little, and beating one gains a lot. Half the outcome is win/loss,
@@ -596,7 +604,7 @@ const ELO = PRE ? PRE.ELO : (() => {
    event games 2×, 1v1s 0.2×), so a driver's number is points scored beyond what their teammates, their robot and
    the level of opposition explain. */
 // Who drove which robot in each match: each player's own record, plus ranked games, which list everyone's robot.
-const LINEUP = (() => {
+const buildLINEUP = () => {
   const bot = new Map(), add = (k, v) => (bot.get(k) || bot.set(k, []).get(k)).push(v);
   for (const [owner, p] of Object.entries(D.profiles)) for (const m of p.recent) {
     const k = [owner, ...m.mates, ...m.foes].sort().join(",");
@@ -604,8 +612,9 @@ const LINEUP = (() => {
     if (m.bots) { m.mates.forEach((n, i) => m.bots[0]?.[i] != null && add(k, [m.at, n, m.bots[0][i]])); m.foes.forEach((n, i) => m.bots[1]?.[i] != null && add(k, [m.at, n, m.bots[1][i]])); }
   }
   return (m) => { const rb = new Map(); for (const [at, o, t] of bot.get([...m.red, ...m.blue].sort().join(",")) || []) if (Math.abs(at - m.t) < 15 * 60e3) rb.set(o, t); return rb; };
-})();
-const SCO = PRE ? PRE.SCO : (() => {
+};
+let LINEUP = FULL ? buildLINEUP() : null;
+const SCO = BOOT ? { mu: 0, off: new Map(), def: new Map(), rob: new Map(), n: new Map(), wsum: new Map() } : (() => {
   const rows = [];
   ALLM.forEach((m, mi) => {
     const rb = LINEUP(m), sk = OUTL.get(mi);
@@ -633,7 +642,7 @@ const SCO = PRE ? PRE.SCO : (() => {
 const LBANDS = [[0, 10, "under 10"], [10, 30, "10–29"], [30, 75, "30–74"], [75, 150, "75–149"]];
 const LBK = (g) => { const i = LBANDS.findIndex(([lo, hi]) => g >= lo && g < hi); return i < 0 ? 4 : i; };
 const TRK = new Map(), trackedOn = (n, t) => { const k = n + "|" + t; if (!TRK.has(k)) TRK.set(k, (D.profiles[n]?.recent || []).map((r) => (Array.isArray(r) ? [r[0], r[1]] : [r.at, r.team])).filter((r) => r[1] === t).map((r) => r[0]).sort((x, y) => x - y)); return TRK.get(k); };
-const ROBM = PRE ? PRE.ROBM : (() => {
+const ROBM = BOOT ? PRE.ROBM : (() => {
   const rows = [];
   for (const m of ALLM) {
     if (m.red.length !== 3 || m.blue.length !== 3 || m.rs === m.bs) continue;
@@ -662,6 +671,8 @@ const ROBM = PRE ? PRE.ROBM : (() => {
 const allNames = new Set([...Object.keys(D.profiles), ...Object.keys(PE).filter((n) => PE[n].events.length || D.profiles[n])]);
 D.events.forEach((e) => { e.entrants.forEach((t) => t.members.forEach((m) => allNames.add(m))); e.divisions.forEach((d) => d.drivers.forEach((n) => allNames.add(n))); });
 const Z4 = [0, 0, 0, 0];
+// Current ranked season only: a rating carried over from last season counts as unplaced.
+const curSeason = (m) => (m && (m.season || !m.placed) ? { ...m, placed: false, rating: null, rank: null, season: undefined, elo: [] } : m);
 function build(n) {
   const p = D.profiles[n] || { name: n, ranked: {}, awards: [], recent: [] };
   const H = PE[n] || { events: [], quals: [], playoffs: [], cEvents: [], cGames: [], finals: [] };
@@ -672,7 +683,7 @@ function build(n) {
   const own = ownW ? ownS / ownW : null, ownN = offPlayed;
   // Ranked ladder
   // Current ranked season only: a rating carried over from last season counts as unplaced.
-  const cur = (m) => (m && (m.season || !m.placed) ? { ...m, placed: false, rating: null, rank: null, season: undefined, elo: [] } : m);
+  const cur = curSeason;
   const r3 = cur(p.ranked?.["3v3"]), r2 = cur(p.ranked?.["2v2"]), r1 = cur(p.ranked?.["1v1"]);
   // Blend the ladders: 3v3 counts most, 2v2 a bit less, 1v1 much less (and its rating is scaled down),
   // each also weighted by how many games back it up.
@@ -732,10 +743,13 @@ function build(n) {
     recordQ: [qW, qL], recordP: [pW, pL], recordC: [cW, cL], recordR: [rk[1], rk[2]], recordAll: [qW + pW + cW + rk[1] + st.multi[1], qL + pL + cL + rk[2] + st.multi[2]],
   };
 }
-const ALL = [...allNames].map(build);
+// Startup snapshot: every driver's finished numbers, built on GitHub. f.p and f.H are re-linked here; ranked
+// details (r1-r3 with their history) are refreshed once the full data arrives.
+const unCol = ({ keys, cols }) => cols[0].map((_, i) => { const f = {}; keys.forEach((k, j) => { const x = cols[j][i], d = k.indexOf("."); if (d < 0) f[k] = x; else if (d === k.length - 1) { if (x) f[k.slice(0, -1)] ||= {}; } else if (x !== null) (f[k.slice(0, d)] ||= {})[k.slice(d + 1)] = x; }); return f; });
+const ALL = BOOT ? unCol(BOOT.S.ALL).map((f) => { f.p = D.profiles[f.name] || { name: f.name, ranked: {}, awards: [], recent: [] }; f.H = PE[f.name] || { events: [], quals: [], playoffs: [], cEvents: [], cGames: [], finals: [] }; f.bestRank = f.bestRankI == null ? null : f.H.events[f.bestRankI]; delete f.bestRankI; return f; }) : [...allNames].map(build);
 // Weights fitted by backtesting ~52,000 matches (each predicted only from earlier data) plus the Corgi Cup.
 // Win rate and form showed no extra predictive value on top of the rest, so they're displayed but weighted 0.
-let SC = null;
+let SC = BOOT ? BOOT.S.SC : null;
 // How you play match by match: 85%. The biggest parts (adjusted scoring, match rating) take your teammates out, so
 // being carried doesn't lift you. Ranked ladder rank: 0% for now. Ranked season 3 just reset every ladder, and last
 // season's ratings are dropped; it's shown on profiles once people place, but not scored.
@@ -745,7 +759,7 @@ let SC = null;
 // since a strong alliance can carry anyone), and frsim's per-driver event points ("own") count 5%. Win rate isn't
 // used. Backtest: 74.3% vs 74.65% for the old team-results mix, a small price for not rewarding carries.
 const W = { exp: 0.15, rating: 0, opr: 0.25, sco: 0.25, elo: 0.15, results: 0.05, def: 0.10, own: 0.05, win: 0, form: 0 };
-(function score() {
+if (!BOOT) (function score() {
   const vals = (k) => ALL.filter((f) => f[k] != null).map((f) => f[k]);
   const ownPrior = quant(vals("own"), 0.3), K = 8, ratPrior = quant(vals("rating"), 0.15), oprPrior = quant(vals("opr"), 0.3), resPrior = quant(vals("results"), 0.25), formPrior = quant(vals("form"), 0.4), scoPrior = quant(vals("sco"), 0.3), eloPrior = quant(vals("elo"), 0.3), defPrior = quant(vals("scoDef"), 0.3);
   ALL.forEach((f) => {
@@ -776,7 +790,7 @@ const byName = Object.fromEntries(ALL.map((f) => [f.name, f]));
 // A driver's strength for predictions: their composite (the scout score before it's put on the 1-99 scale),
 // shifted so the weakest driver is about 0 and a missing robot counts as nothing.
 const strength = (f) => (f ? Math.max(0, f.comp + 2) : 0);
-const XM = (() => {
+const XM = BOOT ? BOOT.S.XM : (() => {
   const lin = (pairs) => { const mx = mean(pairs.map((p) => p[0])), my = mean(pairs.map((p) => p[1])); let a = 0, b = 0; pairs.forEach(([x, y]) => { a += (x - mx) * (y - my); b += (x - mx) ** 2; }); const k = b ? a / b : 0; return (v) => my + k * (v - mx); };
   const base = ALL.filter((f) => f.pts != null && f.ptsN >= 8);
   const fo = lin(base.filter((f) => f.own != null).map((f) => [f.own, f.pts])), fr = lin(base.filter((f) => f.rating != null).map((f) => [f.rating, f.pts]));
@@ -812,12 +826,12 @@ const winProb = (a, b) => Phi((allyScore(a) - allyScore(b)) / XM.k);
 /* ───────────────── Robots: every robot model, adjusted for who drove it ─────────────────
    Good drivers favour certain robots, so raw win rates mostly measure the drivers. For each match we
    compare the result to what the drivers' strengths predicted; what's left over is the robot's edge. */
-const ROBOT_NAMES = {}; for (const p of Object.values(D.profiles)) if (p.st?.fav) ROBOT_NAMES[p.st.fav[0]] = p.st.fav[1];
+const ROBOT_NAMES = BOOT ? { ...BOOT.S.ROBOT_NAMES } : {}; if (!BOOT) for (const p of Object.values(D.profiles)) if (p.st?.fav) ROBOT_NAMES[p.st.fav[0]] = p.st.fav[1];
 Object.assign(ROBOT_NAMES, D.robotNames || {});
 const robotName = (t) => ROBOT_NAMES[t] || "Team " + t;
 const rbGames = (n, t) => (D.profiles[n]?.rb || []).find((x) => x[0] === t)?.[1] || 0;
 // One record per driver per match they told us their robot for, with the result vs what the drivers' strength predicted.
-const RM = (() => {
+let RM = []; const buildRM = () => {
   const out = [], d1 = new Map();
   for (const [owner, p] of Object.entries(D.profiles)) { const ms = p.recent.filter((m) => m.foes.length === 1 && !m.mates.length); if (ms.length) d1.set(owner, mean(ms.map((m) => m.s))); }
   for (const [owner, p] of Object.entries(D.profiles)) for (const m of p.recent) {
@@ -834,14 +848,14 @@ const RM = (() => {
     out.push(rec);
   }
   return out;
-})();
-const RBASE = (() => {
+};
+let RBASE = null; const buildRBASE = () => {
   const d = RM.filter((r) => r.res != null);
   const wavg = (rows, wf) => rows.reduce((s, r) => s + wf(r) * r.res, 0) / (rows.reduce((s, r) => s + wf(r), 0) || 1);
   return { res: wavg(d, (r) => r.w), res1: wavg(d.filter((r) => r.size === 1), (r) => rw(r.at)), res3: wavg(d.filter((r) => r.size === 3), (r) => rw(r.at)), adj: mean(RM.filter((r) => r.adjPts != null).map((r) => r.adjPts)) };
-})();
+};
 // Practice effect: how results change with a driver's lifetime games on that robot, fitted jointly with each robot's own effect.
-const PRACTICE = (() => {
+let PRACTICE = null; const buildPRACTICE = () => {
   const B = [[0, 10, "under 10"], [10, 30, "10–29"], [30, 75, "30–74"], [75, 150, "75–149"], [150, 1e9, "150+"]];
   const bk = (g) => B.findIndex(([lo, hi]) => g >= lo && g < hi);
   const d = RM.filter((r) => r.res != null && r.size === 3 && D.profiles[r.owner]?.rb?.length).map((r) => ({ t: r.team, b: bk(rbGames(r.owner, r.team)), y: r.res, w: rw(r.at) }));
@@ -855,7 +869,7 @@ const PRACTICE = (() => {
   const n = B.map((_, i) => d.filter((r) => r.b === i).length);
   const base = bef[0];
   return { ok: d.length > 500, B, n, eff: bef.map((e) => e - base), rob, at: (g) => bef[bk(g)] - base, raw: (g) => bef[bk(g)] };
-})();
+};
 function robotStats(keep = () => true) {
   const R = new Map(), cut7 = NOW - 7 * DAY, top100 = new Set(ALL.slice(0, 100).map((f) => f.name));
   const mode0 = () => ({ n: 0, w: 0, l: 0, pts: 0, opp: 0 });
@@ -905,7 +919,7 @@ function robotStats(keep = () => true) {
   list.forEach((r, i) => { r.rank = i + 1; r.rscore = Math.max(1, Math.min(99, Math.round(60 + (15 * (r.rs - rm)) / rsd))); r.tier = r.rscore >= 80 ? "S" : r.rscore >= 65 ? "A" : r.rscore >= 50 ? "B" : r.rscore >= 35 ? "C" : "D"; });
   return list;
 }
-const ROBOTS = robotStats();
+let ROBOTS = BOOT ? BOOT.S.ROBOTS : null;
 // Each robot's specs, read from frsim's own robot files: [top speed m/s, turn rate rad/s, acceleration m/s², hopper
 // capacity, intake rate balls/s, fire rate shots/s, max speed it can shoot at while moving m/s, climb level].
 const SPECS = {"1114":[4.02,9.98,8,80,40,20,1.27,0],"118":[4.4,10.5,9,46,24,11,3.3,3],"1323":[4.9,10.5,11,80,55,12,3.94,0],"1360":[4.95,10.5,9.5,38,30,7,2.475,0],"1678":[4.4,11.35,9.5,77,35,24,0.25,1],"1690":[4.4,11,10,47,40,13,4.18,1],"1833":[4.39,9.42,9.5,56,30,18,1.9755,0],"1706":[4.5,10.5,9,55,35,13,3.2,0],"254":[4.4,11,10,72,40,26,0.3,0],"2056":[4.5,11,10,62,40,11,3.7,0],"2481":[4.3,10.5,12,99,40,20,4.3,0],"6329":[4.3,9,8,70,40,23,0.65,0],"5000":[4.5,10.5,10,60,30,8.6,3.15,0],"2910":[5.1,11.2,10,47,50,32,0.3,0],"4414":[4.3,10.5,12,115,50,14,3.87,0],"4946":[4.39,10.5,11,100,30,15,2,0],"60026":[4.4,10.5,10,35,18,10,0.5,1],"7558":[4.5,10.8,9,59,40,22,0.9,0],"7769":[4.39,10.5,9,70,40,16,0.878,1],"971":[4.4,10.5,9,55,35,12,3.2,0],"9496":[4.39,9.42,9.5,70,30,20,0.2195,0],"5460":[4.4,11,9.5,69,45,29,2.2,1],"9785":[4.9,10.5,11,60,40,18,0.3,0],"6328":[4.3,10.5,9.5,76,35,16,2.1,0],"180":[4.39,9.4,9,56,30,8,3.073,0],"125":[4.6,10.5,11,70,35,12,3.22,0],"359":[4.389,9.4,9,61,30,12,2.497,1],"604":[4.115,9,8,71,20,10,2.145,0],"74152":[4.39,10,9.5,190,55,0,0.3,0],"581":[4.02,11,9.5,57,30,20,0.11,0],"2046":[4.39,9.42,8.5,67,40,24,0.1756,0],"498":[4.572,11,9.5,67,32,25.5,0.1829,0]};
@@ -913,7 +927,7 @@ const SPECS = {"1114":[4.02,9.98,8,80,40,20,1.27,0],"118":[4.4,10.5,9,46,24,11,3
 // multiplier). Fitted to the current robot ratings, robots with more games counting more, no stat allowed to count
 // against a robot, and a small ridge pull so 31 robots can't overfit. Checked by leaving each robot out in turn.
 const SPECK = [["fire", "Fire rate", "shots/s", 5], ["intake", "Intake rate", "balls/s", 4], ["cap", "Hopper", "balls", 3], ["turn", "Turn rate", "rad/s", 1], ["accel", "Acceleration", "m/s²", 2]];
-const ROBFIT = (() => {
+let ROBFIT = null; const buildROBFIT = () => {
   // Robots with no shooter (fire rate 0, e.g. 74152's hoarder/feeder) play a different game: a sum of shooter-robot
   // stats can't value them, so they're left out of the fit and rated only by how they actually play.
   const rows = ROBOTS.filter((r) => SPECS[r.team] && SPECS[r.team][5] > 0).map((r) => ({ r, x: SPECK.map((k) => SPECS[r.team][k[3]]), y: r.rscore, w: r.edgeN / (r.edgeN + 150) }));
@@ -938,10 +952,10 @@ const ROBFIT = (() => {
   const pred = (t) => (SPECS[t] && SPECS[t][5] > 0 ? c0 + SPECK.reduce((a, k, j) => a + per[j] * SPECS[t][k[3]], 0) : null);
   ROBOTS.forEach((r) => { r.spec = pred(r.team); r.est = r.spec == null ? r.rscore : (r.edgeN * r.rscore + 150 * r.spec) / (r.edgeN + 150); });
   return { per, step: F.b, c0, mu, sdv, loo, base, r2: 1 - (loo * loo) / (base * base), n: rows.length, pred };
-})();
-if (!ROBFIT) ROBOTS.forEach((r) => (r.est = r.rscore));
+};
+
 // 1v1 head to head: both drivers' records of the same game tell us both robots.
-(() => {
+const buildH2H = () => {
   const byMatch = new Map();
   for (const x of RM) if (!x.solo && x.size === 1 && x.win !== 0.5) { const k = Math.round(x.at / 1000) + "|" + [x.owner, ...x.foes].sort().join(","); if (!byMatch.has(k)) byMatch.set(k, []); byMatch.get(k).push(x); }
   ROBOTS.forEach((r) => (r.vs = new Map()));
@@ -952,15 +966,18 @@ if (!ROBFIT) ROBOTS.forEach((r) => (r.est = r.rscore));
     const e = winProb([a.owner], [b.owner]);
     for (const [X, Y, s, ex] of [[A, b.team, a.win, e], [B, a.team, b.win, 1 - e]]) { const v = X.vs.get(Y) || { n: 0, w: 0, res: 0 }; v.n++; v.w += s; v.res += s - ex; X.vs.set(Y, v); }
   }
-})();
+};
 // How a given driver should expect to do on each robot: the robot's edge, plus their practice on it,
 // plus how they've actually done on it beyond that (pulled toward 0 when they've played it little).
 // What a robot normally scores: average points per robot for everyone who drove it, per mode (team games only).
-const ROBNORM = (() => {
+let ROBNORM = () => null; const buildROBNORM = () => {
   const m = new Map();
   for (const x of RM) if (!x.solo && x.size >= 2) { const k = x.team + "|" + x.size, a = m.get(k) || [0, 0]; a[0] += rw(x.at) * (x.s / (1 + x.mates.length)); a[1] += rw(x.at); m.set(k, a); }
   return (t, size) => { const a = m.get(t + "|" + size); return a && a[1] > 3 ? a[0] / a[1] : null; };
-})();
+};
+// Everything built from per-game robot records. With a startup snapshot these wait for the full data (loadFull).
+function initRobots() { RM = buildRM(); RBASE = buildRBASE(); PRACTICE = buildPRACTICE(); ROBOTS = robotStats(); ROBFIT = buildROBFIT(); if (!ROBFIT) ROBOTS.forEach((r) => (r.est = r.rscore)); buildH2H(); ROBNORM = buildROBNORM(); }
+if (FULL) initRobots();
 // Your skill on each robot = how many points per robot you put up on it vs what that robot normally scores
 // (×1.00 = the robot's norm; a strong driver is above 1). Few games on a robot pull it toward your usual level
 // across all robots; robots you've barely touched also take the practice effect.
@@ -1048,19 +1065,20 @@ $("#dl-all").innerHTML = ALL.map((f) => `<option value="${esc(f.name)}">`).join(
 
 /* ───────────────── Match analysis + what to improve (You page) ───────────────── */
 // Each driver's normal points per robot in 1v1 / 2v2 / 3v3, from their own tracked matches.
-const MODE_BASE = (() => {
+let MODE_BASE = () => 0; const buildMODE_BASE = () => {
   const by = new Map(), all = { 1: [], 2: [], 3: [] };
   for (const x of RM) if (!x.solo) { const v = x.s / (1 + x.mates.length), k = x.owner + "|" + x.size; (by.get(k) || by.set(k, []).get(k)).push(v); all[x.size].push(v); }
   const g = { 1: mean(all[1]), 2: mean(all[2]), 3: mean(all[3]) };
   // a driver with few games in a mode is pulled toward the overall average for it
   return (n, size) => { const a = by.get(n + "|" + size); return a ? (mean(a) * a.length + g[size] * 4) / (a.length + 4) : g[size]; };
-})();
+};
 // Robots everyone used in a match, from each player's own record of it.
-const MATCH_BOTS = (() => {
+let MATCH_BOTS = new Map(); const buildMATCH_BOTS = () => {
   const m = new Map();
   for (const x of RM) { const k = Math.round(x.at / 1000) + "|" + [x.owner, ...x.mates, ...x.foes].sort().join(","); (m.get(k) || m.set(k, new Map()).get(k)).set(x.owner, x.team); }
   return m;
-})();
+};
+const initModes = () => { MODE_BASE = buildMODE_BASE(); MATCH_BOTS = buildMATCH_BOTS(); BOTS_BY_PLAYERS = buildBBP(); };
 function matchAnalysis(name) {
   const rows = RM.filter((x) => x.owner === name && !x.solo).map((x) => {
     const per = x.s / (1 + x.mates.length), foePer = x.a / x.foes.length;
@@ -1332,6 +1350,7 @@ function projectRole(f) {
 function vMe() {
   const m = meF();
   const picker = `<div class="card" style="max-width:620px"><h3>Which driver are you?</h3><div style="display:flex;gap:8px"><input class="pickin" id="mein" list="dl-all" placeholder="Your frsim name" value="${esc(ME)}"><button class="btn" data-meset>Save</button>${ME ? '<button class="btn" data-meclear>Clear</button>' : ""}</div><p class="note" style="margin:10px 0 0">Saved in this browser. Your row gets highlighted everywhere, and this page shows where you stand.</p></div>`;
+  if (m && !FULL) return loadingFull("your matches, partners and robots");
   if (!m) return `<div class="hero"><div><h1>Your <span>scouting report</span></h1><p>Pick your frsim name to see your overall rank, where you'd land in an event, and your best partners.</p></div></div><section>${picker}${ME ? `<div class="empty" style="margin-top:14px"><h4>"${esc(ME)}" isn't in the data yet</h4>Check the spelling (names are case-sensitive), or add yourself and reload:<br><br><code>node fetch.mjs --me "${esc(ME)}"</code></div>` : ""}</section>`;
   const f = m, [tn, tc] = tierOf(f.score);
   const reg = f.region ? ALL.filter((x) => x.region === f.region) : [];
@@ -1512,10 +1531,13 @@ function divStandings() {
     <div class="card"><h3>Below their scouting <span class="sp">ranked well below scout rank</span></h3>${moverList(under, "down")}</div>
   </div></section>`;
 }
+// Ranked + casual matches in the last 30 days (for the when-it's-played heatmap).
+const heatTimes = () => { const since = NOW - 30 * DAY, times = []; for (const x of ALLM_ALL) if (x.t >= since && x.kind !== "event") times.push(x.t); return times; };
+const loadingFull = (what) => (setTimeout(loadFull), `<section><div class="empty"><h4>Loading match data…</h4>Pulling ${what}. This takes a second or two on first load.</div></section>`);
 function overviewCharts() {
   const m = meF(), inF = m && field.includes(m);
   const meta = [...ROBOTS].filter((r) => r.use7 > 0).sort((a, b) => b.use7 - a.use7).slice(0, 10);
-  const since = NOW - 30 * DAY, times = []; for (const x of ALLM_ALL) if (x.t >= since && x.kind !== "event") times.push(x.t);
+  const times = FULL ? heatTimes() : BOOT.S.heat.flatMap(([t, c]) => new Array(c).fill(t));
   return `<section><div class="grid" style="grid-template-columns:1.25fr 1fr">
     <div class="card"><h3>Scout score spread <span class="sp">${fmt(field.length)} drivers${EV ? " in this field" : ""}</span></h3>${histChart(field.map((f) => f.score), { lo: 0, hi: 100, bins: 20, mark: inF ? m.score : null, markLabel: inF ? `You · ${m.score}` : "", label: (a, b) => `Scout ${a}–${b - 1}` })}
       <p class="chartcap">${inF ? `You're ahead of ${pct(1 - (field.indexOf(m) + 1) / field.length)} of ${EV ? "this field" : "every driver"}. ` : ""}50 is the median driver; the long right tail is where the elite live.</p></div>
@@ -1666,11 +1688,11 @@ function vDrivers() {
 }
 
 // Every match two (or more) drivers were both in, from events and their frsim histories, with robots where known.
-const BOTS_BY_PLAYERS = (() => {
+let BOTS_BY_PLAYERS = new Map(); const buildBBP = () => {
   const m = new Map();
   for (const x of RM) { const k = [x.owner, ...x.mates, ...x.foes].sort().join(","); (m.get(k) || m.set(k, []).get(k)).push(x); }
   return m;
-})();
+};
 const botsFor = (mt) => { const out = new Map(); for (const x of BOTS_BY_PLAYERS.get([...mt.red, ...mt.blue].sort().join(",")) || []) if (Math.abs(x.at - mt.t) < 15 * 60e3) out.set(x.owner, x.team); return out; };
 const kindLabel = { event: "Event", comm: "Community event", ranked: "Ranked", casual: "Casual" };
 function sharedMatches(names) {
@@ -1692,7 +1714,7 @@ const mainRobot = (n) => { const c = new Map(); RM.filter((x) => x.owner === n).
 let CMPPAIR = "", CMPKIND = "all", CMPMORE = false;
 function vCompare() {
   const fs = CMP.map((n) => byName[n]);
-  const mr = new Map(fs.map((f) => [f.name, D.profiles[f.name] ? myRobots(f.name)?.[0] : null]));
+  const mr = new Map(fs.map((f) => [f.name, FULL && D.profiles[f.name] ? myRobots(f.name)?.[0] : null]));
   const rows = [
     ["Scout score", (f) => f.score, (f) => scChip(f.score)],
     ["Rank on frsim", (f) => -f.globalRank, (f) => "#" + f.globalRank],
@@ -1718,13 +1740,16 @@ function vCompare() {
     ["Playoff record", (f) => f.recordP[0] / Math.max(1, f.recordP[0] + f.recordP[1]), (f) => (f.recordP[0] + f.recordP[1] ? f.recordP.join("-") : "—")],
     ["Data", (f) => f.conf, (f) => confBars(f.conf)],
   ];
+  // Everyone's shape on one radar, overlapping, one colour each
+  const sks = Object.keys(W).filter((k) => W[k]);
+  const shape = fs.length ? `<div class="card" style="margin-top:14px"><h3>Shapes, overlaid <span class="sp">percentile in each part of the score · dashed ring = median driver</span></h3>${legend(fs.map((f, i) => [SER[i], esc(f.name)]))}${radarChart(sks.map((k) => PCL[k]), fs.map((f, i) => ({ name: f.name, vals: sks.map((k) => f.pc[k]), color: SER[i] })), { size: 340 })}</div>` : "";
   // Score breakdown, side by side
   const L = { def: "Defense", sco: "Adjusted scoring", own: "Event scoring", rating: "Ranked rating", opr: "Match rating", results: "Tournament results", exp: "Experience", elo: "Elo" };
   const comp = fs.length > 1 ? `<div class="card" style="margin-top:14px"><h3>Where each score comes from <span class="sp">percentile vs every driver</span></h3>${legend(fs.map((f, i) => [SER[i], esc(f.name)]))}
     ${Object.keys(W).filter((k) => W[k]).map((k) => `<div style="display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;margin:8px 0"><div class="mute" style="font-size:12.5px">${L[k] || k} <span class="dim">${Math.round(W[k] * 100)}%</span></div><div>${fs.map((f, i) => `<div style="display:flex;align-items:center;gap:8px;margin:2px 0"><span class="dim" style="width:110px;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</span><div class="bar" style="flex:1"><i style="width:${Math.max(3, f.pc[k] * 100)}%;background:${SER[i]}"></i></div><span class="mono" style="width:34px;text-align:right;font-size:12px">p${Math.round(f.pc[k] * 100)}</span></div>`).join("")}</div></div>`).join("")}</div>` : "";
   // Head to head + every shared match
   const pairs = []; for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) pairs.push([fs[i].name, fs[j].name]);
-  const allShared = fs.length > 1 ? sharedMatches(CMP) : [];
+  const allShared = fs.length > 1 && FULL ? sharedMatches(CMP) : [];
   const h2h = pairs.map(([a, b]) => {
     const s = pairStats(a, b, allShared), v = s.vs, tg = s.tog;
     return `<tr><td><b>${esc(a)}</b> <span class="dim">vs</span> <b>${esc(b)}</b></td><td class="num mono">${v.n ? `${v.aw}-${v.bw}${v.t ? "-" + v.t : ""}` : "—"}</td><td class="num mono">${v.n ? `${fmt(v.aPts / v.n)} – ${fmt(v.bPts / v.n)}` : "—"}</td><td class="num mono">${tg.n ? `${tg.w}-${tg.l}` : "—"}</td><td class="num mono">${tg.n ? fmt(tg.pts / tg.n) : "—"}</td><td class="num mono">${pct(winProb([a], [b]))}</td><td class="num mono">${pct(winProb([a, b], ALL.slice(Math.floor(ALL.length * 0.1), Math.floor(ALL.length * 0.1) + 2).map((f) => f.name)))}</td></tr>`;
@@ -1745,13 +1770,13 @@ function vCompare() {
   const sel = (attr, cur, opts) => `<select ${attr}>${opts.map(([v, l]) => `<option value="${esc(v)}" ${cur === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
   const matchesSec = fs.length > 1 ? `<section><div class="sec-h"><h2>Every shared match</h2><p>Pulled straight from the match data: every event match and every game in these drivers' frsim histories where at least two of them played, together or against each other. Robot numbers show where the player's own record names it.</p></div>
     <div class="tools">${pairs.length > 1 ? sel("data-cmppair", pairKey, [["", "All compared drivers"], ...pairs.map(([a, b]) => [a + "|" + b, `${esc(a)} & ${esc(b)}`])]) : ""}${sel("data-cmpkind", CMPKIND, kinds.map((k) => [k, k === "all" ? "Every type" : kindLabel[k]]))}<span class="mute">${fmt(list.length)} match${list.length === 1 ? "" : "es"}</span></div>
-    ${list.length ? `<div class="card" style="overflow:auto"><table class="mini"><thead><tr><th>When</th><th>Type</th><th>Mode</th><th></th><th>Red</th><th class="num">Score</th><th>Blue</th></tr></thead><tbody>${mrows}</tbody></table>${list.length > showN ? `<div style="margin-top:10px"><button class="btn sm" data-cmpmore>Show all ${fmt(list.length)}</button></div>` : ""}</div>` : `<div class="empty"><h4>No shared matches in the data</h4>They haven't played in the same event match, and none of their latest frsim games overlap.</div>`}</section>` : "";
+    ${list.length ? `<div class="card" style="overflow:auto"><table class="mini"><thead><tr><th>When</th><th>Type</th><th>Mode</th><th></th><th>Red</th><th class="num">Score</th><th>Blue</th></tr></thead><tbody>${mrows}</tbody></table>${list.length > showN ? `<div style="margin-top:10px"><button class="btn sm" data-cmpmore>Show all ${fmt(list.length)}</button></div>` : ""}</div>` : !FULL ? loadingFull("every shared match") : `<div class="empty"><h4>No shared matches in the data</h4>They haven't played in the same event match, and none of their latest frsim games overlap.</div>`}</section>` : "";
   return `<section><div class="sec-h"><h2>Compare drivers</h2><p>Up to 4 side by side. Green marks the best in each row.</p></div>
   <div class="tools"><div class="search">${ic("search", 15)}<input id="cmpadd" list="dl-all" placeholder="Add a driver…" ${CMP.length >= 4 ? "disabled" : ""}></div>
   ${ME && byName[ME] && !CMP.includes(ME) && CMP.length < 4 ? `<button class="btn" data-cmpme>+ Me</button>` : ""}${CMP.length ? `<button class="btn" data-cmpclear>Clear</button>` : ""}${CMP.length > 1 ? `<button class="btn" data-cmpbuild>Build an alliance from these</button>` : ""}<span class="mute">Tip: the Compare button in any driver's panel adds them here.</span></div>
   ${fs.length ? `<div class="card" style="overflow:auto"><table class="cmptbl"><thead><tr><th></th>${fs.map((f) => `<th class="cmpcol"><div class="nm" data-p="${esc(f.name)}">${esc(f.name)}</div>${teamTag(f.team)} <button class="rm" data-cmprm="${esc(f.name)}">remove</button></th>`).join("")}</tr></thead><tbody>
     ${rows.map(([l, v, r]) => { const vals = fs.map(v), best = Math.max(...vals); return `<tr><td>${l}</td>${fs.map((f, i) => `<td class="${fs.length > 1 && l !== "Main robot lately" && vals[i] === best && vals.filter((x) => x === best).length === 1 ? "best" : ""}">${r(f)}</td>`).join("")}</tr>`; }).join("")}
-  </tbody></table></div>${comp}
+  </tbody></table></div>${shape}${comp}
   ${h2h.length ? `<section><div class="sec-h"><h2>Head to head</h2><p>From every shared match below. Points are per robot on each one's alliance.</p></div><div class="card" style="overflow:auto"><table class="mini"><thead><tr><th>Pair</th><th class="num">Record vs</th><th class="num">Pts vs (each)</th><th class="num">Record together</th><th class="num">Pts together</th><th class="num" title="Model estimate for a 1v1">1st wins 1v1</th><th class="num" title="Model estimate: the pair as a 2v2 alliance vs two top-10% drivers">Pair vs top-10% duo</th></tr></thead><tbody>${h2h.join("")}</tbody></table></div></section>` : ""}
   ${matchesSec}`
   : `<div class="empty"><h4>Nobody to compare yet</h4>Type a driver's name above, or open any driver and hit Compare.</div>`}</section>`;
@@ -2137,6 +2162,7 @@ function robotMap() {
   </svg>`;
 }
 function vRobots() {
+  if (!FULL) return loadingFull("every robot's games");
   const mine = ME && D.profiles[ME] ? myRobots(ME) : null, allowed = allowedBy(EV?.robotsRule);
   const tabs = [["best", "Best with each robot"], ["rank", "Robot rankings"], ["mine", "Your robots"]];
   const body = ROBTAB === "rank" ? vRobotRank() : ROBTAB === "mine" ? myRobotsSection(mine, ROBALLOWED ? allowed : () => true) : vRobotBest();
@@ -2165,8 +2191,11 @@ function vMethod() {
 }
 
 /* ───────────────── 7. Driver drawer ───────────────── */
+let DRAWER_N = null;
 function openDriver(n) {
   const f = byName[curName(n)]; if (!f) return;
+  DRAWER_N = f.name;
+  if (!FULL) { const dr = $("#drawer"); dr.innerHTML = `<div class="empty" style="margin:24px">${loadingFull(esc(f.name) + "'s matches and events")}</div>`; dr.classList.add("on"); $("#scrim").classList.add("on"); loadFull(); return; }
   const p = f.p, H = f.H;
   const [tn, tc] = tierOf(f.score);
   const C = 2 * Math.PI * 42, col = { "t-elite": "#5b8bd4", "t-strong": "#4fa87d", "t-solid": "#5aa9ff", "t-dev": "#9d8fc9", "t-low": "#6b7385" }[tc];
@@ -2325,6 +2354,23 @@ const saved = new URLSearchParams(location.hash.slice(1)).get("e") || localStora
 setEvent(saved && saved !== "all" && EVENTS.some((e) => e.id === saved) ? saved : saved === "all" ? "all" : (EVENTS.find((e) => /corgi/i.test(e.name)) || EVENTS.find((e) => stCls(e) !== "done") || EVENTS[0])?.id || "all");
 { const rv = sessionStorage.getItem("scout-reload-view"); if (rv) { sessionStorage.removeItem("scout-reload-view"); view = rv; } }
 render();
+// Full data in the background: merge the profiles' match histories in, build what depends on them, re-render.
+function loadFull() {
+  if (FULL || loadFull.started) return; loadFull.started = true;
+  const s = document.createElement("script"); s.src = "data.js?" + D.fetchedAt;
+  s.onload = () => {
+    const F = window.SCOUT_DATA; if (!F) return;
+    for (const [n, p] of Object.entries(F.profiles)) Object.assign((D.profiles[n] ||= { name: n }), p);
+    JUNK = prepRecent(); setALLM(); LINEUP = buildLINEUP(); initRobots(); initModes(); ROBMONTH.clear();
+    ALL.forEach((f) => { f.p = D.profiles[f.name] || f.p; const p = f.p; f.r3 = curSeason(p.ranked?.["3v3"]); f.r2 = curSeason(p.ranked?.["2v2"]); f.r1 = curSeason(p.ranked?.["1v1"]); });
+    FULL = true; window.SCOUT_DATA = null;
+    const y = window.scrollY; render(); window.scrollTo(0, y);
+    if (DRAWER_N && $("#drawer").classList.contains("on")) openDriver(DRAWER_N);
+  };
+  document.head.appendChild(s);
+}
+// Not needed for the first screen: fetch it once the page has settled (pages that need it ask for it sooner).
+if (!FULL) setTimeout(() => (window.requestIdleCallback || setTimeout)(loadFull), 2500);
 { const ry = sessionStorage.getItem("scout-reload-y"); if (ry) { sessionStorage.removeItem("scout-reload-y"); window.scrollTo(0, +ry); } }
 
 // Live updates: new data is published every few minutes during events. Check for it and reload in place
@@ -2333,7 +2379,7 @@ render();
   if (location.protocol === "file:") return;
   let pending = false;
   const swap = () => {
-    const busy = document.activeElement?.matches("input,select,textarea") || $("#drawer")?.classList.contains("open");
+    const busy = document.activeElement?.matches("input,select,textarea") || $("#drawer")?.classList.contains("on");
     if (busy) return setTimeout(swap, 5000);
     sessionStorage.setItem("scout-reload-view", view); sessionStorage.setItem("scout-reload-y", String(window.scrollY));
     location.reload();
