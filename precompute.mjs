@@ -15,7 +15,7 @@ const json = raw.slice(raw.indexOf("=") + 1, raw.lastIndexOf(";"));
 const ctx = { window: { SCOUT_DATA: JSON.parse(json) }, localStorage: { getItem: () => null, setItem() {} }, document: { querySelector: () => null }, performance: { mark() {} }, console, Math, Date, JSON, Set, Map, Object, Array, Number, String, Float64Array, isNaN, Infinity };
 vm.createContext(ctx);
 const t0 = Date.now();
-vm.runInContext(code + "\n;globalThis.__o = { ALL, SC, XM, JUNK, ROBOT_NAMES, ROBOTS, ROBM, ALLM_ALL, NOW, DAY };", ctx);
+vm.runInContext(code + "\n;globalThis.__o = { ALL, SC, XM, JUNK, ROBOT_NAMES, ROBOTS, ROBM, ALLM_ALL, NOW, DAY, OFFICIAL_H };", ctx);
 const o = ctx.__o;
 const rnd = (x) => (typeof x === "number" && !Number.isInteger(x) ? +x.toPrecision(5) : x);
 const ser = (x) => (x instanceof Map ? { __m: [...x].map(([k, y]) => [k, ser(y)]) } : Array.isArray(x) ? x.map(ser) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, ser(y)])) : rnd(x));
@@ -24,21 +24,28 @@ const strip = (r) => (r ? { rank: r.rank, rating: r.rating, placed: r.placed, ga
 const r3dp = (obj) => Object.fromEntries(Object.entries(obj).map(([k, x]) => [k, typeof x === "number" ? Math.round(x * 1000) / 1000 : x]));
 const rows = o.ALL.map((f) => {
   const { p, H, bestRank, live, entTeam, division, checkedIn, fieldRank, ...rest } = f;
-  return ser({ ...rest, pc: r3dp(f.pc), r1: strip(f.r1), r2: strip(f.r2), r3: strip(f.r3), bestRankI: bestRank ? H.events.indexOf(bestRank) : null });
+  return ser({ ...rest, pc: r3dp(f.pc), r1: strip(f.r1), r2: strip(f.r2), r3: strip(f.r3), bestRank: bestRank ? { rank: bestRank.rank, of: bestRank.of } : null });
 });
 // Columnar: one array per field (field names once, not once per driver).
 // Plain sub-objects (m, pc, r1-r3) are split into their own columns too, as "m.own" etc.
-const flat = rows.map((f) => { const o2 = {}; for (const [k, x] of Object.entries(f)) { if (x && typeof x === "object" && !Array.isArray(x)) for (const [k2, y] of Object.entries(x)) o2[k + "." + k2] = y; else o2[k] = x; if (x && typeof x === "object" && !Array.isArray(x)) o2[k + "."] = 1; } return o2; });
+const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+const objKeys = new Set(rows.flatMap((f) => Object.keys(f).filter((k) => isObj(f[k]))));
+const flat = rows.map((f) => { const o2 = {}; for (const [k, x] of Object.entries(f)) { if (objKeys.has(k)) { o2[k + "."] = isObj(x) ? 1 : 0; if (isObj(x)) for (const [k2, y] of Object.entries(x)) o2[k + "." + k2] = y; } else o2[k] = x; } return o2; });
 const keys = [...new Set(flat.flatMap((f) => Object.keys(f)))];
 const ALL = { keys, cols: keys.map((k) => flat.map((f) => (f[k] === undefined ? null : f[k]))) };
 // heatmap: ranked + casual matches of the last 30 days, bucketed by half hour (stamp = middle of the bucket)
 const since = o.NOW - 30 * o.DAY, B = 1800e3, hb = new Map();
 for (const x of o.ALLM_ALL) if (x.t >= since && x.kind !== "event") { const k = Math.floor(x.t / B) * B + B / 2; hb.set(k, (hb.get(k) || 0) + 1); }
 const ROBOTS = o.ROBOTS.map((r) => ({ team: r.team, use7: rnd(r.use7), trend: rnd(r.trend), rscore: r.rscore, rank: r.rank, isNew: r.isNew }));
+// Average RP for a qual winner / loser (the alliance selection page's seeding), same as RPAVG in index.html
+let rw_ = 0, rl_ = 0, rn_ = 0;
+for (const h of o.OFFICIAL_H) for (const q of h.quals) if (q.score && q.rp && q.score[0] !== q.score[1]) { const a = q.score[0] > q.score[1]; rw_ += a ? q.rp[0] : q.rp[1]; rl_ += a ? q.rp[1] : q.rp[0]; rn_++; }
+const RPAVG = rn_ ? { w: rw_ / rn_, l: rl_ / rn_ } : { w: 4, l: 1 };
 const D = JSON.parse(json);
+D.history = []; // event history comes with data.js
 const keep = ["was"]; // old names, for name lookups; the rest of each profile comes with data.js
 D.profiles = Object.fromEntries(Object.entries(D.profiles).map(([n, p]) => [n, Object.fromEntries(keep.filter((k) => p[k] !== undefined).map((k) => [k, p[k]]))]));
-const boot = { v, at: D.fetchedAt, D, pre: { ROBM: ser(o.ROBM) }, S: { ALL, SC: { cmed: o.SC.cmed, cmax: o.SC.cmax, cmin: o.SC.cmin, st: Object.fromEntries(Object.entries(o.SC.st).map(([k, x]) => [k, { m: x.m, s: x.s }])) }, XM: ser(o.XM), JUNK: o.JUNK, ROBOT_NAMES: o.ROBOT_NAMES, ROBOTS, heat: [...hb] } };
+const boot = { v, at: D.fetchedAt, D, pre: { ROBM: ser(o.ROBM) }, S: { ALL, SC: { cmed: o.SC.cmed, cmax: o.SC.cmax, cmin: o.SC.cmin, st: Object.fromEntries(Object.entries(o.SC.st).map(([k, x]) => [k, { m: x.m, s: x.s }])) }, XM: ser(o.XM), JUNK: o.JUNK, ROBOT_NAMES: o.ROBOT_NAMES, ROBOTS, heat: [...hb], RPAVG } };
 // JSON.parse of a string is much faster for the browser than parsing the same data as a JS literal
 const body = "window.SCOUT_BOOT=JSON.parse(" + JSON.stringify(JSON.stringify(boot)) + ");";
 fs.mkdirSync(out, { recursive: true });

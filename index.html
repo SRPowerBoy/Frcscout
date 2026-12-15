@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FRS Scout</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet"></noscript>
 <style>
 /* ── FIELD LINE ──────────────────────────────────────────────────────────────
    The page is the field: deep turf ground, chalk-white lines for structure, hi-vis lime
@@ -388,78 +388,85 @@ function prepRecent() {
 let JUNK = FULL ? prepRecent() : BOOT.S.JUNK;
 const PE = {};
 const ensure = (n) => (PE[n] ||= { events: [], quals: [], playoffs: [], cEvents: [], cGames: [], finals: [] });
-// Events still in progress (e.g. a live tournament) aren't in D.history yet; their played quals count too, so
-// today's results move the scores. Each division becomes one history entry, marked live.
-const LIVE_H = [];
-for (const e of D.events) {
-  if (e.status === "done" && D.history.some((h) => h.parentId === e.id)) continue;
-  const parts = e.divisions.length ? e.divisions.map((d) => ({ ...d, divName: d.name })) : [{ id: e.id, divName: null, quals: e.qualMatches, rankings: e.rankings, alliances: e.alliances, teams: e.entrants, placings: e.placings, champion: e.champion, bracket: e.bracket }];
-  for (const d of parts) {
-    if (!(d.quals || []).some((q) => q.score) || D.history.some((h) => h.id === d.id)) continue;
-    LIVE_H.push({ id: d.id, parentId: e.id, parent: e.name, division: d.divName, date: e.startsAt, community: !e.official, style: e.style, live: true,
-      quals: d.quals, rankings: d.rankings || [], alliances: d.alliances || [], teams: d.teams || [], placings: d.placings || [], champion: d.champion, bracket: d.bracket || [] });
+// Event history -> each driver's events, quals, playoffs. On the published site event history comes with data.js
+// (boot.js leaves it out), so this runs again once that arrives.
+const LIVE_H = []; let HIST = [], histSorted = [], OFFICIAL_H = [];
+function initHist() {
+  for (const k in PE) delete PE[k];
+  // Events still in progress (e.g. a live tournament) aren't in D.history yet; their played quals count too, so
+  // today's results move the scores. Each division becomes one history entry, marked live.
+  LIVE_H.length = 0;
+  for (const e of D.events) {
+    if (e.status === "done" && D.history.some((h) => h.parentId === e.id)) continue;
+    const parts = e.divisions.length ? e.divisions.map((d) => ({ ...d, divName: d.name })) : [{ id: e.id, divName: null, quals: e.qualMatches, rankings: e.rankings, alliances: e.alliances, teams: e.entrants, placings: e.placings, champion: e.champion, bracket: e.bracket }];
+    for (const d of parts) {
+      if (!(d.quals || []).some((q) => q.score) || D.history.some((h) => h.id === d.id)) continue;
+      LIVE_H.push({ id: d.id, parentId: e.id, parent: e.name, division: d.divName, date: e.startsAt, community: !e.official, style: e.style, live: true,
+        quals: d.quals, rankings: d.rankings || [], alliances: d.alliances || [], teams: d.teams || [], placings: d.placings || [], champion: d.champion, bracket: d.bracket || [] });
+    }
   }
-}
-const HIST = [...D.history, ...LIVE_H];
-const histSorted = [...HIST].sort((a, b) => b.date - a.date);
-const OFFICIAL_H = HIST.filter((h) => !h.community);
-for (const h of histSorted) {
-  const teamOf = {}; h.teams.forEach((t) => t.members.forEach((m) => (teamOf[m] = t)));
-  const placeOf = {}; (h.placings || []).forEach((p) => p.teams.forEach((t) => (placeOf[t] = p.place)));
-  if (h.community) {
-    const nTeams = h.teams.filter((t) => t.members.length).length;
-    for (const t of h.teams) for (const n of t.members) ensure(n).cEvents.push({ h, team: t.name, place: placeOf[t.id] || null, of: nTeams });
-    for (const s of h.bracket) {
-      const A = h.teams.find((t) => t.id === s.a), B = h.teams.find((t) => t.id === s.b);
-      if (!A || !B) continue;
-      s.games.forEach((g, gi) => { if (!g.score) return; for (const [T, O, i] of [[A, B, 0], [B, A, 1]]) for (const n of T.members) ensure(n).cGames.push({ h, label: (s.label || s.id) + (s.games.length > 1 ? " G" + (gi + 1) : ""), team: T.name, oppM: O.members, my: g.score[i], their: g.score[1 - i], res: g.winner ? (g.winner === (i ? "b" : "a") ? "W" : "L") : "T" }); });
+  HIST = [...D.history, ...LIVE_H];
+  histSorted = [...HIST].sort((a, b) => b.date - a.date);
+  OFFICIAL_H = HIST.filter((h) => !h.community);
+  for (const h of histSorted) {
+    const teamOf = {}; h.teams.forEach((t) => t.members.forEach((m) => (teamOf[m] = t)));
+    const placeOf = {}; (h.placings || []).forEach((p) => p.teams.forEach((t) => (placeOf[t] = p.place)));
+    if (h.community) {
+      const nTeams = h.teams.filter((t) => t.members.length).length;
+      for (const t of h.teams) for (const n of t.members) ensure(n).cEvents.push({ h, team: t.name, place: placeOf[t.id] || null, of: nTeams });
+      for (const s of h.bracket) {
+        const A = h.teams.find((t) => t.id === s.a), B = h.teams.find((t) => t.id === s.b);
+        if (!A || !B) continue;
+        s.games.forEach((g, gi) => { if (!g.score) return; for (const [T, O, i] of [[A, B, 0], [B, A, 1]]) for (const n of T.members) ensure(n).cGames.push({ h, label: (s.label || s.id) + (s.games.length > 1 ? " G" + (gi + 1) : ""), team: T.name, oppM: O.members, my: g.score[i], their: g.score[1 - i], res: g.winner ? (g.winner === (i ? "b" : "a") ? "W" : "L") : "T" }); });
+      }
+      for (const q of h.quals) {
+        if (!q.score) continue;
+        for (const [arr, opp, i] of [[q.red, q.blue, 0], [q.blue, q.red, 1]]) for (const n of arr) {
+          if (q.absent.includes(n)) continue;
+          ensure(n).cGames.push({ h, label: "Q" + q.n, team: arr.filter((x) => x !== n).join(", ") || "solo", oppM: opp, my: q.score[i], their: q.score[1 - i], res: q.result === (i ? "b" : "a") ? "W" : q.result && q.result !== "t" && q.result !== "tie" ? "L" : "T" });
+        }
+      }
+      continue;
+    }
+    if (h.finals) for (const t of h.teams) for (const n of t.members) if (n !== t.bench && placeOf[t.id]) ensure(n).finals.push({ h, place: placeOf[t.id], team: t.name });
+    const of = h.rankings.length;
+    // an event still in progress counts as match data only, not as a finished result (standings aren't final)
+    if (!h.live) for (const r of h.rankings) {
+      if (r.bot) continue;
+      const t = teamOf[r.name];
+      const al = h.alliances.find((a) => a.captain === r.name || a.picks.includes(r.name));
+      ensure(r.name).events.push({
+        h, rank: r.rank, of, rp: r.rp, avgRp: r.avgRp, w: r.w, l: r.l, t: r.t, played: r.played,
+        avgOwn: r.avgOwn, avgScore: r.avgScore, avgAuto: r.avgAuto,
+        alliance: al ? al.n : null, role: al ? (al.captain === r.name ? "Captain" : "Pick " + (al.picks.indexOf(r.name) + 1)) : null,
+        place: t ? placeOf[t.id] : null, champion: t && placeOf[t.id] === 1,
+      });
     }
     for (const q of h.quals) {
       if (!q.score) continue;
-      for (const [arr, opp, i] of [[q.red, q.blue, 0], [q.blue, q.red, 1]]) for (const n of arr) {
-        if (q.absent.includes(n)) continue;
-        ensure(n).cGames.push({ h, label: "Q" + q.n, team: arr.filter((x) => x !== n).join(", ") || "solo", oppM: opp, my: q.score[i], their: q.score[1 - i], res: q.result === (i ? "b" : "a") ? "W" : q.result && q.result !== "t" && q.result !== "tie" ? "L" : "T" });
+      for (const [side, arr, i] of [["red", q.red, 0], ["blue", q.blue, 1]]) {
+        const opp = i ? q.red : q.blue;
+        const res = q.result === "tie" || q.result === "t" ? "T" : (q.result === (i ? "b" : "a") ? "W" : (q.result ? "L" : "T"));
+        for (const n of arr) {
+          if (q.absent.includes(n)) continue;
+          ensure(n).quals.push({ h, q, side, partners: arr.filter((x) => x !== n), opps: opp, my: q.score[i], their: q.score[1 - i], res, rp: q.rp?.[i], bonus: q.bonuses?.[i] || [] });
+        }
       }
     }
-    continue;
-  }
-  if (h.finals) for (const t of h.teams) for (const n of t.members) if (n !== t.bench && placeOf[t.id]) ensure(n).finals.push({ h, place: placeOf[t.id], team: t.name });
-  const of = h.rankings.length;
-  // an event still in progress counts as match data only, not as a finished result (standings aren't final)
-  if (!h.live) for (const r of h.rankings) {
-    if (r.bot) continue;
-    const t = teamOf[r.name];
-    const al = h.alliances.find((a) => a.captain === r.name || a.picks.includes(r.name));
-    ensure(r.name).events.push({
-      h, rank: r.rank, of, rp: r.rp, avgRp: r.avgRp, w: r.w, l: r.l, t: r.t, played: r.played,
-      avgOwn: r.avgOwn, avgScore: r.avgScore, avgAuto: r.avgAuto,
-      alliance: al ? al.n : null, role: al ? (al.captain === r.name ? "Captain" : "Pick " + (al.picks.indexOf(r.name) + 1)) : null,
-      place: t ? placeOf[t.id] : null, champion: t && placeOf[t.id] === 1,
-    });
-  }
-  for (const q of h.quals) {
-    if (!q.score) continue;
-    for (const [side, arr, i] of [["red", q.red, 0], ["blue", q.blue, 1]]) {
-      const opp = i ? q.red : q.blue;
-      const res = q.result === "tie" || q.result === "t" ? "T" : (q.result === (i ? "b" : "a") ? "W" : (q.result ? "L" : "T"));
-      for (const n of arr) {
-        if (q.absent.includes(n)) continue;
-        ensure(n).quals.push({ h, q, side, partners: arr.filter((x) => x !== n), opps: opp, my: q.score[i], their: q.score[1 - i], res, rp: q.rp?.[i], bonus: q.bonuses?.[i] || [] });
-      }
+    for (const s of h.bracket) {
+      const A = h.teams.find((t) => t.id === s.a), B = h.teams.find((t) => t.id === s.b);
+      if (!A || !B) continue;
+      s.games.forEach((g, gi) => {
+        if (!g.score) return;
+        for (const [T, O, i] of [[A, B, 0], [B, A, 1]]) for (const n of T.members) {
+          if (n === T.bench) continue;
+          ensure(n).playoffs.push({ h, s, gi, team: T.name, opp: O.name, oppM: O.members, my: g.score[i], their: g.score[1 - i], res: g.winner ? (g.winner === (i ? "b" : "a") ? "W" : "L") : "T" });
+        }
+      });
     }
-  }
-  for (const s of h.bracket) {
-    const A = h.teams.find((t) => t.id === s.a), B = h.teams.find((t) => t.id === s.b);
-    if (!A || !B) continue;
-    s.games.forEach((g, gi) => {
-      if (!g.score) return;
-      for (const [T, O, i] of [[A, B, 0], [B, A, 1]]) for (const n of T.members) {
-        if (n === T.bench) continue;
-        ensure(n).playoffs.push({ h, s, gi, team: T.name, opp: O.name, oppM: O.members, my: g.score[i], their: g.score[1 - i], res: g.winner ? (g.winner === (i ? "b" : "a") ? "W" : "L") : "T" });
-      }
-    });
   }
 }
+if (FULL) initHist();
 
 /* ───────────────── 2. Match rating: points each driver adds, solved match by match ───────────────── */
 // Every match we know about becomes two rows (one per alliance): the drivers on it and the points it scored.
@@ -745,8 +752,17 @@ function build(n) {
 }
 // Startup snapshot: every driver's finished numbers, built on GitHub. f.p and f.H are re-linked here; ranked
 // details (r1-r3 with their history) are refreshed once the full data arrives.
-const unCol = ({ keys, cols }) => cols[0].map((_, i) => { const f = {}; keys.forEach((k, j) => { const x = cols[j][i], d = k.indexOf("."); if (d < 0) f[k] = x; else if (d === k.length - 1) { if (x) f[k.slice(0, -1)] ||= {}; } else if (x !== null) (f[k.slice(0, d)] ||= {})[k.slice(d + 1)] = x; }); return f; });
-const ALL = BOOT ? unCol(BOOT.S.ALL).map((f) => { f.p = D.profiles[f.name] || { name: f.name, ranked: {}, awards: [], recent: [] }; f.H = PE[f.name] || { events: [], quals: [], playoffs: [], cEvents: [], cGames: [], finals: [] }; f.bestRank = f.bestRankI == null ? null : f.H.events[f.bestRankI]; delete f.bestRankI; return f; }) : [...allNames].map(build);
+const unCol = ({ keys, cols }) => {
+  const meta = keys.map((k) => { const d = k.indexOf("."); return d < 0 ? [0, k] : d === k.length - 1 ? [1, k.slice(0, -1)] : [2, k.slice(0, d), k.slice(d + 1)]; });
+  const out = new Array(cols[0].length);
+  for (let i = 0; i < out.length; i++) {
+    const f = {};
+    for (let j = 0; j < meta.length; j++) { const x = cols[j][i], m = meta[j]; if (m[0] === 0) f[m[1]] = x; else if (m[0] === 1) { if (x) f[m[1]] = {}; } else if (x !== null && f[m[1]]) f[m[1]][m[2]] = x; }
+    out[i] = f;
+  }
+  return out;
+};
+const ALL = BOOT ? unCol(BOOT.S.ALL).map((f) => { f.p = D.profiles[f.name] || { name: f.name, ranked: {}, awards: [], recent: [] }; f.H = PE[f.name] || { events: [], quals: [], playoffs: [], cEvents: [], cGames: [], finals: [] }; f.bestRank ||= null; return f; }) : [...allNames].map(build);
 // Weights fitted by backtesting ~52,000 matches (each predicted only from earlier data) plus the Corgi Cup.
 // Win rate and form showed no extra predictive value on top of the rest, so they're displayed but weighted 0.
 let SC = BOOT ? BOOT.S.SC : null;
@@ -1170,7 +1186,7 @@ function histChart(vals, { lo = 0, hi = 100, bins = 20, mark = null, markLabel =
 // Day-of-week × hour heatmap of match start times (viewer's local time).
 function weekHeat(times) {
   const g = Array.from({ length: 7 }, () => new Array(24).fill(0));
-  times.forEach((t) => { const d = new Date(t); g[(d.getDay() + 6) % 7][d.getHours()]++; });
+  times.forEach(([t, c]) => { const d = new Date(t); g[(d.getDay() + 6) % 7][d.getHours()] += c; });
   const max = Math.max(1, ...g.flat()), days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const Wd = 1240, PL = 40, PT = 6, cw = (Wd - PL - 4) / 24, ch = 26, Ht = PT + 7 * ch + 38;
   const hr = (h) => (h % 12 || 12) + (h < 12 ? " AM" : " PM");
@@ -1537,14 +1553,14 @@ const loadingFull = (what) => (setTimeout(loadFull), `<section><div class="empty
 function overviewCharts() {
   const m = meF(), inF = m && field.includes(m);
   const meta = [...ROBOTS].filter((r) => r.use7 > 0).sort((a, b) => b.use7 - a.use7).slice(0, 10);
-  const times = FULL ? heatTimes() : BOOT.S.heat.flatMap(([t, c]) => new Array(c).fill(t));
+  const times = FULL ? heatTimes().map((t) => [t, 1]) : BOOT.S.heat;
   return `<section><div class="grid" style="grid-template-columns:1.25fr 1fr">
     <div class="card"><h3>Scout score spread <span class="sp">${fmt(field.length)} drivers${EV ? " in this field" : ""}</span></h3>${histChart(field.map((f) => f.score), { lo: 0, hi: 100, bins: 20, mark: inF ? m.score : null, markLabel: inF ? `You · ${m.score}` : "", label: (a, b) => `Scout ${a}–${b - 1}` })}
       <p class="chartcap">${inF ? `You're ahead of ${pct(1 - (field.indexOf(m) + 1) / field.length)} of ${EV ? "this field" : "every driver"}. ` : ""}50 is the median driver; the long right tail is where the elite live.</p></div>
     <div class="card"><h3>Robot meta <span class="sp">share of games this week</span></h3>${meta.length ? hbars(meta.map((r) => ({ label: `<b>${r.team}</b> <span class="mute">${esc(robotName(r.team))}</span>${r.isNew ? ' <span class="chip acc" style="font-size:9.5px;padding:0 6px">NEW</span>' : ""}`, v: r.use7, text: (r.use7 * 100).toFixed(1) + "%", tip: `${r.team} ${robotName(r.team)}\n${(r.use7 * 100).toFixed(1)}% of games this week (${r.trend >= 0 ? "up" : "down"} ${Math.abs(r.trend * 100).toFixed(1)} pts)\nRobot score ${r.rscore} · #${r.rank}` }))) : '<div class="mute">No robot data this week.</div>'}
       <p class="chartcap">From every game this week where we know the robots. See Robots for how good each one is.</p></div>
   </div></section>
-  <section><div class="card"><h3>When REBUILT gets played <span class="sp">${fmt(times.length)} ranked and casual matches, last 30 days</span></h3>${weekHeat(times)}</div></section>`;
+  <section><div class="card"><h3>When REBUILT gets played <span class="sp">${fmt(times.reduce((s, x) => s + x[1], 0))} ranked and casual matches, last 30 days</span></h3>${weekHeat(times)}</div></section>`;
 }
 function miniList(list, fn) { return `<table class="mini"><tbody>${list.map((f) => `<tr data-p="${esc(f.name)}" style="cursor:pointer"><td><span class="name">${esc(f.name)}</span>${teamTag(f.team)}</td><td class="num mono">${fn(f)}</td><td class="num">${scChip(f.score)}</td></tr>`).join("") || '<tr><td class="mute">Not enough data</td></tr>'}</tbody></table>`; }
 function tierBars() {
@@ -1875,7 +1891,7 @@ function vPredict() {
       Captains aren't picked by other captains: at past frsim events top seeds nearly always declined.
    3. Playoffs: 5,000 simulated FRC double-elimination brackets (best-of-3 final) using the match predictor's win chance
       for the 3 drivers who play (the backup sits out). */
-const RPAVG = (() => {
+const RPAVG = BOOT ? BOOT.S.RPAVG : (() => {
   let w = 0, l = 0, n = 0;
   for (const h of OFFICIAL_H) for (const q of h.quals) if (q.score && q.rp && q.score[0] !== q.score[1]) { const a = q.score[0] > q.score[1]; w += a ? q.rp[0] : q.rp[1]; l += a ? q.rp[1] : q.rp[0]; n++; }
   return n ? { w: w / n, l: l / n } : { w: 4, l: 1 };
@@ -2173,6 +2189,7 @@ function vRobots() {
 }
 
 function vMethod() {
+  if (!FULL) return loadingFull("the event history behind the method notes");
   const L = { def: ["Defense", "How many points opponents score against you, vs what those opponents normally score (adjusted for their robots and partners). Holding a strong alliance under its usual total counts for you. frsim gives foul points to the other alliance, so fouls you give away show up here as points allowed. frsim's public data has no per-match foul breakdown, so they can't be split out further."], sco: ["Adjusted scoring", "Points you put up per match, beyond what your teammates, your robot and the level of the opponents explain. Every alliance score is split into a base per robot, what each driver adds, what each of their robots normally adds (from 3v3 and every mode where the player's record names the robot), and how much each opponent normally holds teams down, all solved together over every match. Recent and event games count most."], own: ["Own scoring", "frsim's per-driver points in each official event, with recent events counting most. One bad early event fades out after a month."], rating: ["Ranked rating", "A blend of their ladders: 3v3 counts most, 2v2 a bit less, and 1v1 much less (its rating is also scaled down), since 1v1 skill doesn't carry over fully to team play."], opr: ["Match rating", "How much they add to their alliance's winning margin, solved match by match over every game we can see (official quals, playoffs and finals, community events and their latest frsim games). Rating the margin, not just points scored, accounts for who they played against. Each match counts by its own date; Only 3v3 matches count."], elo: ["Elo", "A rating that goes up or down after every match they play, in order, judged against how strong both sides were. Losing to a much stronger alliance (even by a lot) barely costs anything; beating one gains a lot. Half win/loss, half winning margin. Event games move it more, 1v1s less."], results: ["Tournament results", "Qual-ranking percentile and playoff depth in every official event, community tournament placings at a third of the weight, plus division wins and finals. Adjusted for opponents: a tough qual schedule lifts your rank, and a playoff exit to a much stronger alliance counts up to two places better. Recent tournaments count most."], win: ["Win rate (shown, not scored)", "Game by game over official events (1.5×), community events and their latest frsim matches, each weighted by its date; Only 3v3 matches count."], exp: ["Experience", "Lifetime REBUILT matches, hours played and events entered (official ones count double)."], form: ["Recent form (shown, not scored)", "Results of their latest 20 frsim matches, newest counted most, plus their 3v3 rating trend."] };
   return `<section><div class="method">
     <div class="card"><h3>How the scout score works</h3>${Object.entries(W).filter(([, w]) => w).map(([k, w]) => `<div class="wt"><div class="p">${Math.round(w * 100)}%</div><div><b>${L[k][0]}</b><span>${L[k][1]}</span></div></div>`).join("")}
@@ -2361,8 +2378,9 @@ function loadFull() {
   s.onload = () => {
     const F = window.SCOUT_DATA; if (!F) return;
     for (const [n, p] of Object.entries(F.profiles)) Object.assign((D.profiles[n] ||= { name: n }), p);
+    D.history = F.history; initHist();
     JUNK = prepRecent(); setALLM(); LINEUP = buildLINEUP(); initRobots(); initModes(); ROBMONTH.clear();
-    ALL.forEach((f) => { f.p = D.profiles[f.name] || f.p; const p = f.p; f.r3 = curSeason(p.ranked?.["3v3"]); f.r2 = curSeason(p.ranked?.["2v2"]); f.r1 = curSeason(p.ranked?.["1v1"]); });
+    ALL.forEach((f) => { f.p = D.profiles[f.name] || f.p; const p = f.p; f.H = PE[f.name] || f.H; f.bestRank = f.H.events.length ? f.H.events.reduce((b, e) => (e.rank / e.of < b.rank / b.of ? e : b)) : null; f.r3 = curSeason(p.ranked?.["3v3"]); f.r2 = curSeason(p.ranked?.["2v2"]); f.r1 = curSeason(p.ranked?.["1v1"]); });
     FULL = true; window.SCOUT_DATA = null;
     const y = window.scrollY; render(); window.scrollTo(0, y);
     if (DRAWER_N && $("#drawer").classList.contains("on")) openDriver(DRAWER_N);
