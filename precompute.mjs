@@ -15,16 +15,17 @@ const json = raw.slice(raw.indexOf("=") + 1, raw.lastIndexOf(";"));
 const ctx = { window: { SCOUT_DATA: JSON.parse(json) }, localStorage: { getItem: () => null, setItem() {} }, document: { querySelector: () => null }, performance: { mark() {} }, console, Math, Date, JSON, Set, Map, Object, Array, Number, String, Float64Array, isNaN, Infinity };
 vm.createContext(ctx);
 const t0 = Date.now();
-vm.runInContext(code + "\n;globalThis.__o = { ALL, SC, XM, JUNK, ROBOT_NAMES, ROBOTS, ROBM, ALLM_ALL, NOW, DAY, OFFICIAL_H };", ctx);
+vm.runInContext(code + "\n;globalThis.__o = { ALL, SC, XM, JUNK, ROBOT_NAMES, ROBOTS, ALLM_ALL, NOW, DAY, OFFICIAL_H };", ctx);
 const o = ctx.__o;
-const rnd = (x) => (typeof x === "number" && !Number.isInteger(x) ? +x.toPrecision(5) : x);
+const rnd = (x, p = 4) => (typeof x === "number" && !Number.isInteger(x) ? +x.toPrecision(p) : x);
 const ser = (x) => (x instanceof Map ? { __m: [...x].map(([k, y]) => [k, ser(y)]) } : Array.isArray(x) ? x.map(ser) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, ser(y)])) : rnd(x));
 // Ranked ladders: only what tables show; the full record (with rating history) comes with data.js.
 const strip = (r) => (r ? { rank: r.rank, rating: r.rating, placed: r.placed, games: r.games, wins: r.wins, losses: r.losses, peakRating: r.peakRating, place: r.place } : r);
-const r3dp = (obj) => Object.fromEntries(Object.entries(obj).map(([k, x]) => [k, typeof x === "number" ? Math.round(x * 1000) / 1000 : x]));
+const r2dp = (obj) => Object.fromEntries(Object.entries(obj).map(([k, x]) => [k, typeof x === "number" ? Math.round(x * 100) / 100 : x]));
 const rows = o.ALL.map((f) => {
-  const { p, H, bestRank, live, entTeam, division, checkedIn, fieldRank, ...rest } = f;
-  return ser({ ...rest, pc: r3dp(f.pc), r1: strip(f.r1), r2: strip(f.r2), r3: strip(f.r3), bestRank: bestRank ? { rank: bestRank.rank, of: bestRank.of } : null });
+  // fields only the score maths used (never shown) are left out
+  const { p, H, bestRank, live, entTeam, division, checkedIn, fieldRank, ptsW, oprW, ptsN, rkGames, qualsN, evTotal, playoffsN, comp, ...rest } = f;
+  return { ...ser({ ...rest, r1: strip(f.r1), r2: strip(f.r2), r3: strip(f.r3), bestRank: bestRank ? { rank: bestRank.rank, of: bestRank.of } : null }), pc: r2dp(f.pc), comp: +comp.toPrecision(7) }; // comp drives win chances: keep it precise
 });
 // Columnar: one array per field (field names once, not once per driver).
 // Plain sub-objects (m, pc, r1-r3) are split into their own columns too, as "m.own" etc.
@@ -45,7 +46,7 @@ const D = JSON.parse(json);
 D.history = []; // event history comes with data.js
 const keep = ["was"]; // old names, for name lookups; the rest of each profile comes with data.js
 D.profiles = Object.fromEntries(Object.entries(D.profiles).map(([n, p]) => [n, Object.fromEntries(keep.filter((k) => p[k] !== undefined).map((k) => [k, p[k]]))]));
-const boot = { v, at: D.fetchedAt, D, pre: { ROBM: ser(o.ROBM) }, S: { ALL, SC: { cmed: o.SC.cmed, cmax: o.SC.cmax, cmin: o.SC.cmin, st: Object.fromEntries(Object.entries(o.SC.st).map(([k, x]) => [k, { m: x.m, s: x.s }])) }, XM: ser(o.XM), JUNK: o.JUNK, ROBOT_NAMES: o.ROBOT_NAMES, ROBOTS, heat: [...hb], RPAVG } };
+const boot = { v, at: D.fetchedAt, D, S: { ALL, SC: { cmed: o.SC.cmed, cmax: o.SC.cmax, cmin: o.SC.cmin, st: Object.fromEntries(Object.entries(o.SC.st).map(([k, x]) => [k, { m: x.m, s: x.s }])) }, XM: ser(o.XM), JUNK: o.JUNK, ROBOT_NAMES: o.ROBOT_NAMES, ROBOTS, heat: [...hb], RPAVG } };
 // JSON.parse of a string is much faster for the browser than parsing the same data as a JS literal
 const body = "window.SCOUT_BOOT=JSON.parse(" + JSON.stringify(JSON.stringify(boot)) + ");";
 fs.mkdirSync(out, { recursive: true });

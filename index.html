@@ -476,7 +476,6 @@ if (FULL) initHist();
 // pre.js. They're used only when they were built from this exact data (same fetch time) by this exact model code
 // (PRE_V, a hash of it set by precompute.mjs); otherwise everything is computed here as before.
 const unMap = (o) => (o && typeof o === "object" ? (o.__m ? new Map(o.__m.map(([k, v]) => [k, unMap(v)])) : Array.isArray(o) ? o.map(unMap) : Object.fromEntries(Object.entries(o).map(([k, v]) => [k, unMap(v)]))) : o);
-const PRE = BOOT ? unMap(BOOT.pre) : null;
 const MR = BOOT ? {} : (() => {
   const rows = [], seenM = new Set();
   const push = (ps, score, w) => { ps = ps.filter(Boolean); if (ps.length && score != null && w > 0) rows.push([ps, score, w]); };
@@ -649,7 +648,7 @@ const SCO = BOOT ? { mu: 0, off: new Map(), def: new Map(), rob: new Map(), n: n
 const LBANDS = [[0, 10, "under 10"], [10, 30, "10–29"], [30, 75, "30–74"], [75, 150, "75–149"]];
 const LBK = (g) => { const i = LBANDS.findIndex(([lo, hi]) => g >= lo && g < hi); return i < 0 ? 4 : i; };
 const TRK = new Map(), trackedOn = (n, t) => { const k = n + "|" + t; if (!TRK.has(k)) TRK.set(k, (D.profiles[n]?.recent || []).map((r) => (Array.isArray(r) ? [r[0], r[1]] : [r.at, r.team])).filter((r) => r[1] === t).map((r) => r[0]).sort((x, y) => x - y)); return TRK.get(k); };
-const ROBM = BOOT ? PRE.ROBM : (() => {
+const buildROBM = () => {
   const rows = [];
   for (const m of ALLM) {
     if (m.red.length !== 3 || m.blue.length !== 3 || m.rs === m.bs) continue;
@@ -672,7 +671,8 @@ const ROBM = BOOT ? PRE.ROBM : (() => {
   rob.forEach((v, t) => rob.set(t, v - avg));
   const sigma = Math.sqrt(rows.reduce((s, r, i) => s + r.w * (r.y - pred[i]) ** 2, 0) / (rows.reduce((s, r) => s + r.w, 0) || 1));
   return { rob, n, wsum, drv, rows: rows.length, sigma, lrn: LBANDS.map((_, b) => lrn.get(b) || 0), lrnN: LBANDS.map((_, b) => (byL.get(b) || []).length) };
-})();
+};
+let ROBM = FULL ? buildROBM() : null;
 
 /* ───────────────── 3. Every known driver + one global scout score ───────────────── */
 const allNames = new Set([...Object.keys(D.profiles), ...Object.keys(PE).filter((n) => PE[n].events.length || D.profiles[n])]);
@@ -2379,7 +2379,7 @@ function loadFull() {
     const F = window.SCOUT_DATA; if (!F) return;
     for (const [n, p] of Object.entries(F.profiles)) Object.assign((D.profiles[n] ||= { name: n }), p);
     D.history = F.history; initHist();
-    JUNK = prepRecent(); setALLM(); LINEUP = buildLINEUP(); initRobots(); initModes(); ROBMONTH.clear();
+    JUNK = prepRecent(); setALLM(); LINEUP = buildLINEUP(); ROBM = buildROBM(); initRobots(); initModes(); ROBMONTH.clear();
     ALL.forEach((f) => { f.p = D.profiles[f.name] || f.p; const p = f.p; f.H = PE[f.name] || f.H; f.bestRank = f.H.events.length ? f.H.events.reduce((b, e) => (e.rank / e.of < b.rank / b.of ? e : b)) : null; f.r3 = curSeason(p.ranked?.["3v3"]); f.r2 = curSeason(p.ranked?.["2v2"]); f.r1 = curSeason(p.ranked?.["1v1"]); });
     FULL = true; window.SCOUT_DATA = null;
     const y = window.scrollY; render(); window.scrollTo(0, y);
