@@ -54,6 +54,9 @@ const idx = `${out}/index.html`;
 if (fs.existsSync(idx)) {
   const h = fs.readFileSync(idx, "utf8");
   if (!h.includes('<script src="data.js"></script>')) throw new Error("index.html: data.js script tag not found");
-  fs.writeFileSync(idx, h.replace('<meta name="pre-v" content="dev">', `<meta name="pre-v" content="${v}">`).replace('<script src="data.js"></script>', '<script src="boot.js"></script>'));
+  fs.writeFileSync(idx, h.replace('<meta name="pre-v" content="dev">', `<meta name="pre-v" content="${v}">`).replace('<script src="data.js"></script>',
+    // versioned URL so a cached boot.js from an older release is never used; if it still doesn't match (or fails
+    // to load), fall back to data.js and compute in the browser
+    `<script src="boot.js?v=${v}-${D.fetchedAt}"></script>\n<script>if (!window.SCOUT_BOOT || window.SCOUT_BOOT.v !== "${v}") document.write('<script src="data.js?' + Date.now() + '"><\\/script>');</script>`));
 }
 console.log(`boot.js ${(body.length / 1e6).toFixed(2)} MB, v ${v}, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
