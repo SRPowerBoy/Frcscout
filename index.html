@@ -151,6 +151,9 @@ section{padding:20px 0}
 .al .h{display:flex;justify-content:space-between;color:var(--mute);font:700 12.5px var(--cond);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
 .al .m{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:13px;cursor:pointer}
 .al .m:hover .name{color:var(--acc)}
+.snake{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;font-size:13px}
+@media(max-width:1000px){.snake{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:560px){.snake{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .al .m .role{font-size:10.5px;color:var(--dim);margin-right:6px;font-family:var(--mono)}
 
 /* driver drawer */
@@ -1354,14 +1357,10 @@ function vRank() {
 function projectRole(f) {
   const g = groups().find((x) => x.members.includes(f));
   if (!g) return null;
-  const nA = EV.alliancesN || 8;
-  const pool = g.members.some((x) => x.checkedIn) ? g.members.filter((x) => x.checkedIn) : [...g.members];
-  const caps = pool.slice(0, nA).map((c) => [c]), rest = pool.slice(nA);
-  for (let round = 0; round < 3; round++) { const order = round % 2 ? [...caps].reverse() : caps; for (const a of order) { const p = rest.shift(); if (p) a.push(p); } }
-  const ai = caps.findIndex((a) => a.includes(f));
-  if (ai < 0) return { g, text: "Not projected to be picked", al: null };
-  const j = caps[ai].indexOf(f);
-  return { g, text: j === 0 ? `Captain of alliance ${ai + 1}` : j === 3 ? `Backup on alliance ${ai + 1}` : `Pick ${j} on alliance ${ai + 1}`, al: caps[ai] };
+  const R = predictSelection(groupSel(g)), a = R.als.find((x) => x.captain === f.name || x.picks.includes(f.name));
+  if (!a) return { g, text: "Not projected to be picked", al: null };
+  const al = [a.captain, ...a.picks], j = al.indexOf(f.name);
+  return { g, text: j === 0 ? `Captain of alliance ${a.n}` : j >= R.size ? `Backup on alliance ${a.n}` : `Pick ${j} on alliance ${a.n}`, al: al.map((n) => byName[n]).filter(Boolean) };
 }
 function vMe() {
   const m = meF();
@@ -1671,9 +1670,7 @@ function vGroups() {
   const d = info.find((x) => x.name === divSel);
   const live = d.members.some((f) => f.live);
   const nA = EV.alliancesN || 8;
-  const pool = d.members.some((f) => f.checkedIn) ? d.members.filter((f) => f.checkedIn) : [...d.members];
-  const caps = pool.slice(0, nA).map((f) => ({ cap: f, picks: [] })), rest = pool.slice(nA);
-  for (let round = 0; round < 3; round++) { const order = round % 2 ? [...caps].reverse() : caps; for (const a of order) { const p = rest.shift(); if (p) a.picks.push(p); } }
+  const proj = d.src?.sel?.done ? null : predictSelection(groupSel(d));
   const real = (d.src?.alliances || []).filter((a) => a.captain);
   const placeOf = {}; (d.src?.placings || []).forEach((p) => p.teams.forEach((t) => (placeOf[t] = p.place)));
   const teamFor = (cap) => (d.src?.teams || []).find((t) => t.members.includes(cap));
@@ -1682,8 +1679,8 @@ function vGroups() {
   ${real.length ? `<section><div class="sec-h"><h2>${esc(titleCase(d.name))} · actual alliances</h2><p>As selected at the event${Object.keys(placeOf).length ? ", with playoff finish" : ""}.</p></div>
   <div class="alliances">${real.map((a) => { const ms = [a.captain, ...a.picks].map((n) => byName[n]).filter(Boolean); const t = teamFor(a.captain); const pl = t && placeOf[t.id]; return alCard(`Alliance ${a.n}`, ms, pl ? `<div class="mute" style="font-size:12px;margin-top:6px">${pl === 1 ? `<b style='color:var(--gold)'>${ic("trophy", 13)} Won</b>` : pl === 2 ? "Finalist" : "Out, " + ordinal(pl)}</div>` : ""); }).join("")}</div></section>` : ""}
   ${selectionBoard(d, real, esc(titleCase(d.name)))}
-  ${d.src?.sel?.done ? "" : `<section><div class="sec-h"><h2>${esc(titleCase(d.name))} · projected alliances</h2><p>Top ${nA} by scout score as captains, then a snake draft. Real picks depend on who accepts.</p></div>
-  <div class="alliances">${caps.map((a, i) => alCard(`Alliance ${i + 1}`, [a.cap, ...a.picks])).join("")}</div></section>`}
+  ${!proj ? "" : `<section><div class="sec-h"><h2>${esc(titleCase(d.name))} · projected alliances</h2><p>Captains by ${esc(proj.how)}, then a snake draft. Real picks depend on who accepts.</p></div>
+  <div class="alliances">${proj.als.map((a) => alCard(`Alliance ${a.n}`, [a.captain, ...a.picks].map((n) => byName[n]).filter(Boolean))).join("")}</div></section>`}
   <section><div class="sec-h"><h2>${esc(titleCase(d.name))} · full scouting board</h2><p>${d.members.length} drivers${live ? " · event rankings included" : ""}. Click any driver for every match they've played. ${DIV === d.name ? '<span class="chip acc">Scouting this division</span>' : `<button class="btn sm" data-divscope="${esc(d.name)}">Scout only ${esc(titleCase(d.name))}</button>`}</p></div>
   ${driverTable(d.members, { live })}</section>`;
 }
@@ -1917,19 +1914,44 @@ function predictSelection(src) {
     for (const q of left) { const p = winProb(q.red, q.blue); q.red.forEach((n) => exp.has(n) && exp.set(n, exp.get(n) + p * RPAVG.w + (1 - p) * RPAVG.l)); q.blue.forEach((n) => exp.has(n) && exp.set(n, exp.get(n) + (1 - p) * RPAVG.w + p * RPAVG.l)); }
     seeds = [...exp].sort((a, b) => b[1] - a[1] || strength(byName[b[0]]) - strength(byName[a[0]])).map(([n]) => n);
   } else { how = "scout strength (no schedule yet)"; seeds = [...pool].sort((a, b) => strength(b) - strength(a)).map((f) => f.name); }
-  const caps = seeds.slice(0, nA), taken = new Set(caps);
-  const left2 = pool.filter((f) => !taken.has(f.name)).sort((a, b) => strength(b) - strength(a));
-  const als = caps.map((c, i) => ({ n: i + 1, captain: c, picks: [], pickRound: [] }));
-  for (let r = 0; r < size; r++) {
-    const order = r % 2 ? [...als].reverse() : als;
-    for (const a of order) { const f = left2.shift(); if (!f) break; a.picks.push(f.name); a.pickRound.push(r + 1); }
+  // Picks already made in a selection that is still running are kept as they are.
+  const over = src.sel?.done || EV.status === "done"; // finished: predict from scratch, without hindsight
+  const made = over ? [] : (src.alliances || []).filter((a) => a.captain);
+  const caps = [], taken = new Set(made.flatMap((a) => [a.captain, ...(a.picks || [])]));
+  let nx = 0;
+  const nextSeed = () => { while (nx < seeds.length && taken.has(seeds[nx])) nx++; const n = seeds[nx]; if (n) taken.add(n); return n; };
+  for (let i = 0; i < nA; i++) { const c = made.find((a) => a.n === i + 1)?.captain || nextSeed(); if (c) caps.push(c); }
+  const seedOf = new Map(seeds.map((n, i) => [n, i + 1]));
+  const ranked = [...pool].sort((a, b) => strength(b) - strength(a)).map((f) => f.name);
+  const no = new Set(over ? [] : src.sel?.declined || []); // said no once: can't be picked again, can still captain
+  const als = Array.from({ length: caps.length }, (_, i) => { const p = made.find((a) => a.n === i + 1)?.picks || []; return { n: i + 1, captain: null, picks: [...p], made: p.length }; });
+  // Snake draft: 1→N, N→1, 1→N. In round 1 a captain can also pick a lower captain; everyone below moves up one
+  // and the next seed becomes the last captain. Most captains say no, so only seeds 1-3 are expected to get one, from
+  // at least 2 seeds down (the rule that best matched the 20 real selections through Dec 2026).
+  for (let r = 0; r < size; r++) for (let s = 0; s < als.length; s++) {
+    const i = r % 2 ? als.length - 1 - s : s, a = als[i];
+    if (!r) a.captain = caps[i];
+    if (a.picks.length > r) continue;
+    const n = ranked.find((x) => {
+      if (no.has(x) || x === caps[i]) return false;
+      const c = caps.indexOf(x);
+      return c < 0 ? !taken.has(x) : !r && i < 3 && c - i >= 2 && !als[c].picks.length;
+    });
+    if (!n) continue;
+    const c = caps.indexOf(n);
+    if (c >= 0) { caps.splice(c, 1); const up = nextSeed(); if (up) caps.push(up); }
+    taken.add(n); a.picks.push(n);
   }
-  als.forEach((a) => { a.play = [a.captain, ...a.picks].slice(0, size); a.bench = [a.captain, ...a.picks].slice(size); });
-  // playoffs
+  als.forEach((a, i) => (a.captain = caps[i]));
+  const ok = als.filter((a) => a.captain);
+  return { als: ok, how, seeds, seedOf, size, nA: ok.length, live, poolN: pool.length, left: ranked.filter((n) => !taken.has(n)).slice(0, 10).map((n) => byName[n]) };
+}
+// Each alliance's points and its chances in the 8-alliance double-elimination playoffs (5,000 simulated brackets).
+function playoffOdds(als, size) {
+  als.forEach((a) => (a.play = [a.captain, ...a.picks].slice(0, size)));
   const P = als.map((a) => als.map((b) => (a === b ? 0.5 : winProb(a.play, b.play))));
   const win = als.map(() => 0), fin = als.map(() => 0), RUNS = 5000;
   const g = (a, b) => (Math.random() < P[a][b] ? [a, b] : [b, a]);
-  const s = (i) => i < als.length ? i : null;
   if (als.length >= 8) for (let it = 0; it < RUNS; it++) {
     const [w1, l1] = g(0, 7), [w2, l2] = g(3, 4), [w3, l3] = g(1, 6), [w4, l4] = g(2, 5);
     const [w5] = g(l1, l2), [w6] = g(l3, l4), [w7, l7] = g(w1, w2), [w8, l8] = g(w3, w4);
@@ -1938,9 +1960,10 @@ function predictSelection(src) {
     let a = 0, b = 0; while (a < 2 && b < 2) Math.random() < P[w11][w13] ? a++ : b++;
     win[a === 2 ? w11 : w13]++;
   }
-  als.forEach((a, i) => { a.title = win[i] / RUNS; a.final = fin[i] / RUNS; a.str = a.play.reduce((t, n) => t + strength(byName[n]), 0); a.pts = allyPts(a.play); });
-  return { als, how, seeds, size, nA, live, poolN: pool.length, left: left2.slice(0, 10) };
+  als.forEach((a, i) => { a.title = win[i] / RUNS; a.final = fin[i] / RUNS; a.pts = allyPts(a.play); });
 }
+const groupSel = (d) => ({ name: d.name, rankings: d.src?.rankings || [], quals: d.src?.quals || EV.qualMatches || [], alliances: d.src?.alliances || [], sel: d.src?.sel, pool: d.members });
+let SELVIEW = "real"; // finished selections open on what really happened
 function vSelection() {
   const src = selSource();
   const head = `<div class="sec-h"><h2>Alliance selection</h2><p>Who'll be captains, who gets picked where, and each alliance's chance to win the playoffs. Pick the event and division above.</p></div>`;
@@ -1948,34 +1971,53 @@ function vSelection() {
   if (src.needDiv) return `<section>${head}<div class="empty"><h4>Pick a division</h4>Alliance selection happens inside each division. Choose one in the division box above.</div></section>`;
   const R = predictSelection(src);
   if (R.als.length < 2) return `<section>${head}<div class="empty"><h4>Not enough drivers yet</h4>Not enough drivers ${R.live ? "have checked in" : "are entered"} to fill the alliances.</div></section>`;
-  const real = new Map((src.alliances || []).map((a) => [a.n, new Set([a.captain, ...(a.picks || [])])]));
+  const done = src.alliances.filter((a) => a.captain), finished = done.length > 1 && (src.sel ? !!src.sel.done : EV.status === "done");
+  const showReal = finished && SELVIEW === "real", prog = !finished && R.als.some((a) => a.made);
+  const als = showReal ? done.map((a) => ({ n: a.n, captain: a.captain, picks: [...(a.picks || [])], made: (a.picks || []).length })).sort((a, b) => a.n - b.n) : R.als;
+  playoffOdds(als, R.size);
+  const nA = als.length, rounds = Math.max(R.size, ...als.map((a) => a.picks.length));
+  const pickNo = (i, r) => r * nA + (r % 2 ? nA - i : i + 1);
+  const real = new Map((finished && !showReal ? done : []).map((a) => [a.n, new Set([a.captain, ...(a.picks || [])])]));
+  const seed = (n) => { const s = R.seedOf.get(n); return s ? ` <span class="mono dim" style="font-size:11px" title="Qual seed">#${s}</span>` : ""; };
   const nl = (n, cls = "") => `<span class="lnk ${cls}" data-p="${esc(n)}">${esc(n)}</span>${n === ME ? ' <span class="chip acc">you</span>' : ""}`;
-  const maxT = Math.max(...R.als.map((a) => a.title));
-  const rows = R.als.map((a) => {
+  const maxT = Math.max(...als.map((a) => a.title));
+  const rows = als.map((a, ai) => {
     const hit = real.get(a.n), mark = (n) => (hit ? (hit.has(n) ? ' <span class="up" title="Actually on this alliance">✓</span>' : "") : "");
     return `<tr class="${[a.captain, ...a.picks].includes(ME) ? "me" : ""}"><td class="num mono dim">A${a.n}</td>
-      <td>${nl(a.captain)}${mark(a.captain)}</td>
-      ${a.picks.map((n, i) => `<td class="${i >= R.size - 1 ? "dim" : ""}">${nl(n)}${mark(n)}</td>`).join("")}
+      <td>${nl(a.captain)}${seed(a.captain)}${mark(a.captain)}</td>
+      ${Array.from({ length: rounds }, (_, i) => { const n = a.picks[i]; return n ? `<td class="${i >= R.size - 1 ? "dim" : ""}"><span class="mono dim" style="display:inline-block;min-width:22px;font-size:11px" title="Overall pick number">${pickNo(ai, i)}</span>${nl(n)}${mark(n)}</td>` : '<td class="dim">—</td>'; }).join("")}
       <td class="num mono">${fmt(a.pts)}</td>
       <td class="num" style="min-width:120px"><div style="display:flex;align-items:center;gap:8px;justify-content:flex-end"><span class="mono">${pct(a.title)}</span><svg width="60" height="8" aria-hidden="true"><rect width="60" height="8" rx="2" fill="var(--line2)"/><rect width="${Math.max(2, (60 * a.title) / (maxT || 1))}" height="8" rx="2" fill="var(--acc)"/></svg></div></td>
       <td class="num mono dim">${pct(a.final)}</td></tr>`;
   }).join("");
-  const mine = R.als.find((a) => a.captain === ME || a.picks.includes(ME));
-  const youLine = ME && byName[ME] && src.pool.some((f) => f.name === ME) ? `<div class="card" style="margin-bottom:14px"><h3>You</h3>${mine ? (mine.captain === ME ? `Predicted to captain <b>Alliance ${mine.n}</b>, with ${pct(mine.title)} to win it all. The strongest drivers left when you pick are listed below.` : `Predicted pick: <b>Alliance ${mine.n}</b> (${nl(mine.captain)}'s) in round ${mine.pickRound[mine.picks.indexOf(ME)]}${mine.picks.indexOf(ME) >= R.size - 1 ? ", as the backup" : ""}.`) : `Not predicted to be picked: ${R.als.length * (R.size + 1)} of ${R.poolN} drivers make an alliance.`}</div>` : "";
+  const mine = als.find((a) => a.captain === ME || a.picks.includes(ME));
+  const myR = mine ? mine.picks.indexOf(ME) : -1;
+  const youLine = ME && byName[ME] && src.pool.some((f) => f.name === ME) ? `<div class="card" style="margin-bottom:14px"><h3>You</h3>${!mine ? (showReal ? "You weren't picked in this selection." : `Not predicted to be picked: ${nA * (R.size + 1)} of ${R.poolN} drivers make an alliance.`) : mine.captain === ME ? `${showReal ? "You captained" : "Predicted to captain"} <b>Alliance ${mine.n}</b>${showReal ? "" : `, with ${pct(mine.title)} to win it all`}. Your picks: ${Array.from({ length: R.size }, (_, r) => "#" + pickNo(als.indexOf(mine), r)).join(", ")}.` : `${showReal ? "Picked by" : "Predicted pick:"} <b>Alliance ${mine.n}</b> (${nl(mine.captain)}'s) in round ${myR + 1}, pick #${pickNo(als.indexOf(mine), myR)} overall${myR >= R.size - 1 ? ", as the backup" : ""}.`}</div>` : "";
+  // Every pick in the order it happens: 1→8, then 8 goes again straight away and it runs back to 1, and so on.
+  let clock = !prog;
+  const draft = Array.from({ length: rounds }, (_, r) => `<div style="margin-top:${r ? 16 : 4}px"><div class="mute" style="font:700 12.5px var(--cond);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px">Round ${r + 1}${r >= R.size - 1 ? " · backups" : ""} <span class="dim">· Alliance ${r % 2 ? nA + " → 1" : "1 → " + nA}</span></div>
+    <div class="snake">${Array.from({ length: nA }, (_, s) => {
+      const a = als[r % 2 ? nA - 1 - s : s], n = a.picks[r], isMade = r < a.made, now = !clock && !isMade; if (now) clock = true;
+      return `<div style="border:1px solid ${now || n === ME || (a.captain === ME) ? "var(--acc)" : "var(--line2)"};border-radius:4px;padding:7px 9px;min-width:0">
+        <div class="mono dim" style="display:flex;justify-content:space-between;font-size:11px"><span>#${r * nA + s + 1}</span><span>A${a.n}</span></div>
+        <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px">${n ? nl(n) : '<span class="dim">—</span>'}</div>
+        ${now ? '<div style="font-size:11px;color:var(--acc)">On the clock</div>' : prog && isMade ? '<div class="up" style="font-size:11px">Picked</div>' : r && !s ? '<div class="mute" style="font-size:11px">2 in a row</div>' : ""}</div>`; }).join("")}</div></div>`).join("");
   let check = "";
   if (real.size) {
-    let same = 0, tot = 0; R.als.forEach((a) => { const h = real.get(a.n); if (!h) return; [a.captain, ...a.picks].forEach((n) => { tot++; if (h.has(n)) same++; }); });
-    const capsHit = R.als.filter((a) => real.get(a.n)?.has(a.captain)).length;
-    check = `<span class="chip acc">Actual selection: ${capsHit} of ${R.als.length} captains and ${same} of ${tot} spots called on the right alliance (✓)</span>`;
+    let same = 0, tot = 0; als.forEach((a) => { const h = real.get(a.n); if (!h) return; [a.captain, ...a.picks].forEach((n) => { tot++; if (h.has(n)) same++; }); });
+    const capsHit = als.filter((a) => real.get(a.n)?.has(a.captain)).length;
+    check = `<span class="chip acc">Actual selection: ${capsHit} of ${als.length} captains and ${same} of ${tot} spots called on the right alliance (✓)</span>`;
   }
-  return `<section>${head}${youLine}
-  <div class="card"><h3>${esc(titleCase(cleanName(src.name)))} · predicted alliances <span class="sp">seeded by ${esc(R.how)}${R.live ? " · checked-in drivers only" : ""}</span></h3>
+  const tog = finished ? `<div class="tools"><div class="seg">${[["real", "Actual draft"], ["pred", "Our prediction"]].map(([k, l]) => `<button data-selview="${k}" class="${SELVIEW === k ? "on" : ""}">${l}</button>`).join("")}</div></div>` : "";
+  return `<section>${head}${tog}${youLine}
+  <div class="card"><h3>${esc(titleCase(cleanName(src.name)))} · ${showReal ? "actual alliances" : prog ? "alliances so far + predicted picks" : "predicted alliances"} <span class="sp">${showReal ? "as picked at the event" : `seeded by ${esc(R.how)}${R.live ? " · checked-in drivers only" : ""}`}</span></h3>
     ${check ? `<div style="margin-bottom:12px">${check}</div>` : ""}
-    <div style="overflow-x:auto"><table class="mini"><thead><tr><th class="num">#</th><th>Captain</th>${Array.from({ length: R.size }, (_, i) => `<th>${i === R.size - 1 ? "Backup" : "Pick " + (i + 1)}</th>`).join("")}<th class="num" title="Predicted points per match for the 3 who play">Pts</th><th class="num">Title</th><th class="num" title="Chance to reach the final">Final</th></tr></thead><tbody>${rows}</tbody></table></div></div>
-  <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:14px">
+    <div style="overflow-x:auto"><table class="mini"><thead><tr><th class="num">#</th><th>Captain</th>${Array.from({ length: rounds }, (_, i) => `<th>${i === R.size - 1 ? "Backup" : "Pick " + (i + 1)}</th>`).join("")}<th class="num" title="Predicted points per match for the 3 who play">Pts</th><th class="num">Title</th><th class="num" title="Chance to reach the final">Final</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+  <div class="card" style="margin-top:14px"><h3>Pick by pick <span class="sp">snake draft, in the order picks are made</span></h3>${draft}</div>
+  ${showReal ? "" : `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-top:14px">
     <div class="card"><h3>Best left after the draft <span class="sp">by scout strength</span></h3><table class="mini"><tbody>${R.left.map((f) => `<tr><td>${nl(f.name)}</td><td class="num">${scChip(f.score)}</td></tr>`).join("") || '<tr><td class="mute">Nobody: every driver is on an alliance.</td></tr>'}</tbody></table></div>
-    <div class="card"><h3>How it's predicted</h3><p class="mute" style="margin:0;font-size:13px;line-height:1.55">Seeds come from ${esc(R.how)}. Captains then pick in a snake order (1→${R.nA}, ${R.nA}→1${R.size > 2 ? ", then 1→" + R.nA + " for the backup" : ""}), each taking the strongest driver left by scout score. Real captains pick for chemistry, friends and robots too, so treat picks as a guide. Title and final odds come from 5,000 simulated double-elimination brackets using the match predictor's win chance; the backup doesn't play.</p></div>
-  </div></section>`;
+    <div class="card"><h3>How it's predicted</h3><p class="mute" style="margin:0;font-size:13px;line-height:1.55">Seeds come from ${esc(R.how)}. It's a snake draft: round 1 runs Alliance 1 → ${nA}, then Alliance ${nA} picks again and round 2 runs back to 1${R.size > 2 ? `, then Alliance 1 goes twice and round 3 (backups) runs 1 → ${nA}` : ""}. Each captain takes the strongest driver left by scout score. In round 1 a captain can also pick a lower captain; everyone below moves up and the next seed becomes a captain. Most captains say no, so only seeds 1–3 are predicted to get one, from at least two seeds down, which fit past selections best. Real captains also pick for chemistry, friends and robots, so treat this as a guide. Title and final odds come from 5,000 simulated double-elimination brackets; the backup doesn't play.</p></div>
+  </div>`}</section>`;
 }
 function vPicks() {
   const list = ALL.filter((f) => stars.has(f.name));
@@ -2331,6 +2373,7 @@ document.addEventListener("click", (e) => {
   if ((el = t("[data-goneclear]"))) { localStorage.removeItem(goneKey(el.dataset.goneclear)); return render(); }
   if ((el = t("[data-rstar]"))) { const n = el.dataset.rstar; rstars.has(n) ? rstars.delete(n) : rstars.add(n); localStorage.setItem("scout-robot-stars", JSON.stringify([...rstars])); e.stopPropagation(); return render(); }
   if ((el = t("[data-robopen]"))) { const v = +el.dataset.robopen || null; ROBOPEN = ROBOPEN === v ? null : v; return render(); }
+  if ((el = t("[data-selview]"))) { SELVIEW = el.dataset.selview; return render(); }
   if ((el = t("[data-seltab]"))) { SELTAB = el.dataset.seltab; localStorage.setItem("scout-seltab", SELTAB); return render(); }
   if ((el = t("[data-divscope]"))) { setDiv(el.dataset.divscope); return go("overview"); }
   if (t("[data-roball]")) { ROBALL = true; return render(); }
