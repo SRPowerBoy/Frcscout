@@ -54,6 +54,10 @@ jobs:
             node fetch.mjs --live
           fi
 
+      - name: Pull robot data (First Pick)
+        continue-on-error: true
+        run: node fetch-robots.mjs
+
       - uses: actions/cache/save@v4
         if: always()
         with:
@@ -64,6 +68,7 @@ jobs:
         run: |
           mkdir _site
           cp index.html data.js version.json .nojekyll _site/
+          cp robots.js _site/
           node precompute.mjs _site
 
       - uses: actions/upload-pages-artifact@v3
