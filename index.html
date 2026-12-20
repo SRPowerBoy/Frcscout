@@ -1972,7 +1972,7 @@ function vSelection() {
   const R = predictSelection(src);
   if (R.als.length < 2) return `<section>${head}<div class="empty"><h4>Not enough drivers yet</h4>Not enough drivers ${R.live ? "have checked in" : "are entered"} to fill the alliances.</div></section>`;
   const done = src.alliances.filter((a) => a.captain), finished = done.length > 1 && (src.sel ? !!src.sel.done : EV.status === "done");
-  const showReal = finished && SELVIEW === "real", prog = !finished && R.als.some((a) => a.made);
+  const showReal = finished && SELVIEW === "real", prog = !finished && (src.sel?.turn != null || R.als.some((a) => a.made));
   const als = showReal ? done.map((a) => ({ n: a.n, captain: a.captain, picks: [...(a.picks || [])], made: (a.picks || []).length })).sort((a, b) => a.n - b.n) : R.als;
   playoffOdds(als, R.size);
   const nA = als.length, rounds = Math.max(R.size, ...als.map((a) => a.picks.length));
