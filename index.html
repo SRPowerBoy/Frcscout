@@ -330,6 +330,7 @@ tr.me td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
 <footer class="wrap" id="foot"></footer>
 
 <script src="data.js"></script>
+<script src="robots.js"></script>
 <script>
 "use strict";
 // Startup: the published site loads boot.js (a few hundred KB: events, light profiles and every driver's finished
@@ -1280,7 +1281,7 @@ const save = () => { localStorage.setItem("scout-compare", JSON.stringify(CMP));
 
 function navHtml() {
   const g = groupTab();
-  const items = [["rankings", "Rankings"], ["me", "You"], ["events", "Events"], ["overview", "Overview"], ...(g ? [["groups", g]] : []), ["drivers", "Drivers"], ["compare", "Compare"], ["builder", "Alliance builder"], ["predict", "Predict"], ["selection", "Alliance selection"], ["robots", "Robots"], ...(g ? [] : [["picks", "Pick list"]]), ["method", "Method"]];
+  const items = [["rankings", "Rankings"], ["me", "You"], ["events", "Events"], ["overview", "Overview"], ...(g ? [["groups", g]] : []), ["drivers", "Drivers"], ["compare", "Compare"], ["builder", "Alliance builder"], ["predict", "Predict"], ["selection", "Alliance selection"], ["allyrobots", "Alliance robots"], ["robots", "Robots"], ...(g ? [] : [["picks", "Pick list"]]), ["method", "Method"]];
   if (view === "groups" && !g) view = "overview";
   return items.map(([k, l]) => `<button data-v="${k}" class="${view === k ? "on" : ""}">${l}</button>`).join("");
 }
@@ -1296,7 +1297,7 @@ function render() {
   $("#mebtn").innerHTML = m ? `<span class="av">${esc(m.name.charAt(0).toUpperCase())}</span>${esc(m.name)} <span class="mono dim">#${m.globalRank}</span>` : `<span class="av">?</span>Which driver are you?`;
   const noHero = view === "rankings" || view === "me" || view === "robots";
   if (view === "picks" && groupTab()) view = "groups";
-  $("#app").innerHTML = (noHero ? "" : hero()) + ({ rankings: vRank, me: vMe, events: vEvents, overview: vOverview, groups: vGroups, drivers: vDrivers, compare: vCompare, builder: vBuilder, predict: vPredict, selection: vSelection, picks: vPicks, robots: vRobots, method: vMethod }[view])();
+  $("#app").innerHTML = (noHero ? "" : hero()) + ({ rankings: vRank, me: vMe, events: vEvents, overview: vOverview, groups: vGroups, drivers: vDrivers, compare: vCompare, builder: vBuilder, predict: vPredict, selection: vSelection, allyrobots: vAllyRobots, picks: vPicks, robots: vRobots, method: vMethod }[view])();
   after();
 }
 
@@ -1963,6 +1964,86 @@ function playoffOdds(als, size) {
   als.forEach((a, i) => { a.title = win[i] / RUNS; a.final = fin[i] / RUNS; a.pts = allyPts(a.play); });
 }
 const groupSel = (d) => ({ name: d.name, rankings: d.src?.rankings || [], quals: d.src?.quals || EV.qualMatches || [], alliances: d.src?.alliances || [], sel: d.src?.sel, pool: d.members });
+/* ───────────────── Alliance robots: each driver's favourite robots (First Pick data) and the one robot the alliance should run ───────────────── */
+const FPR = window.FP_ROBOTS || null;
+const fpRows = (n) => {
+  if (!FPR) return null;
+  for (const k of [n, curName(n), ...oldNames(n)]) {
+    if (FPR.robots[k]) return FPR.robots[k];
+    if (FPR.was[k] && FPR.robots[FPR.was[k]]) return FPR.robots[FPR.was[k]];
+  }
+  return null;
+};
+// A driver's score on a robot (First Pick's 3v3 robot score). A robot outside their top 5 gets an estimate just under their 5th best.
+function robotFit(name) {
+  const rows = fpRows(name);
+  if (!rows || !rows.length) return null;
+  const list = rows.map(([robot, games, s3, s2, s1, sc]) => ({ robot, games, s: s3 ?? sc })).sort((a, b) => b.s - a.s || b.games - a.games);
+  return { list, floor: Math.max(0, Math.min(...list.map((x) => x.s)) - 6) };
+}
+const fitOn = (fit, robot) => {
+  const x = fit.list.find((y) => y.robot === robot);
+  return x ? { s: x.s, games: x.games, est: false, rank: fit.list.indexOf(x) + 1 } : { s: fit.floor, games: 0, est: true, rank: 0 };
+};
+function planAlliance(members, size) {
+  const play = members.slice(0, size), fits = members.map((n) => ({ n, fit: robotFit(n) }));
+  const known = fits.filter((f) => f.fit && play.includes(f.n));
+  if (!known.length) return { fits, best: null, options: [], split: null, known: 0, play };
+  const robots = [...new Set(known.flatMap((f) => f.fit.list.map((x) => x.robot)))];
+  const options = robots.map((robot) => {
+    const per = known.map((f) => ({ n: f.n, ...fitOn(f.fit, robot) }));
+    return { robot, avg: mean(per.map((p) => p.s)), per, loved: per.filter((p) => p.rank === 1).length, estN: per.filter((p) => p.est).length };
+  }).sort((a, b) => b.avg - a.avg || a.estN - b.estN);
+  // Best split: every driver on a different robot.
+  let split = null;
+  const rec = (i, used, acc) => {
+    if (i === known.length) { const t = mean(acc.map((x) => x.s)); if (!split || t > split.avg) split = { avg: t, per: [...acc] }; return; }
+    for (const robot of robots) if (!used.has(robot)) { used.add(robot); acc.push({ n: known[i].n, robot, ...fitOn(known[i].fit, robot) }); rec(i + 1, used, acc); acc.pop(); used.delete(robot); }
+  };
+  if (robots.length >= known.length && known.length <= 4) rec(0, new Set(), []);
+  return { fits, best: options[0], options, split, known: known.length, play };
+}
+function vAllyRobots() {
+  const head = (extra) => `<div class="sec-h"><h2>Alliance robots</h2><p>Each driver's favourite robots and the one robot each alliance should all run. ${extra || ""}</p></div>`;
+  if (!FPR) return `<section>${head()}<div class="empty"><h4>Robot data missing</h4>Run <code>node fetch-robots.mjs</code> in the corgi-scout folder (it pulls it from First Pick), then reload.</div></section>`;
+  const src = selSource();
+  if (!src) return `<section>${head()}<div class="empty"><h4>${EV ? "This event has no alliance selection" : "Pick an event"}</h4>Choose an FRC-style event (like DOLPHIN DEEP DIVE) in the box above.</div></section>`;
+  if (src.needDiv) return `<section>${head()}<div class="empty"><h4>Pick a division</h4>Choose a division in the division box above.</div></section>`;
+  const R = predictSelection(src), size = R.size;
+  // Real alliances as soon as frsim has named captains; otherwise the projection.
+  const realAls = src.alliances.filter((a) => a.captain).map((a) => ({ n: a.n, members: [a.captain, ...(a.picks || [])] })).sort((a, b) => a.n - b.n);
+  const useReal = realAls.length > 1;
+  const als = useReal ? realAls : R.als.map((a) => ({ n: a.n, members: [a.captain, ...a.picks] }));
+  const plans = als.map((a) => ({ a, p: planAlliance(a.members, size) }));
+  const noFit = new Set();
+  als.forEach((a) => a.members.forEach((n) => { if (!fpRows(n)) noFit.add(n); }));
+  const chip = (x) => x.rank === 1 ? `<span class="chip acc" title="Their favourite robot">fav</span>` : x.rank ? `<span class="chip" title="Their #${x.rank} robot">#${x.rank}</span>` : `<span class="chip" title="Not in their top 5, so the score is an estimate" style="color:var(--red)">est.</span>`;
+  const cards = plans.map(({ a, p }) => {
+    const mine = a.members.includes(ME), b = p.best;
+    const rows = a.members.map((n, j) => {
+      const f = p.fits.find((x) => x.n === n).fit, isBackup = j >= size;
+      const role = j === 0 ? "C" : isBackup ? "B" : "P" + j;
+      if (!f) return `<tr class="${isBackup ? "dim" : ""}"><td><span class="role">${role}</span> ${nameLink(n)}</td><td colspan="3" class="mute">No robot data on First Pick</td></tr>`;
+      const fav = f.list[0], nxt = f.list.slice(1, 3);
+      const on = b && !isBackup ? fitOn(f, b.robot) : null;
+      return `<tr class="${isBackup ? "dim" : ""}"><td><span class="role">${role}</span> ${nameLink(n)}${n === ME ? ' <span class="chip acc">you</span>' : ""}</td>
+        <td>${esc(fav.robot)} <span class="mono">${fav.s}</span> <span class="mute" style="font-size:11px">${fav.games} games</span></td>
+        <td class="mute" style="font-size:12px">${nxt.map((x) => esc(x.robot) + " <span class='mono'>" + x.s + "</span>").join("<br>") || "—"}</td>
+        <td>${on ? `<span class="mono">${Math.round(on.s)}</span> ${chip(on)}` : ""}</td></tr>`;
+    }).join("");
+    const verdict = !b ? `<div class="mute">Not enough robot data for this alliance.</div>`
+      : `<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:4px 0 10px"><span class="mute" style="font-size:12px">ALL RUN</span><span style="font-size:17px"><b>${esc(b.robot)}</b></span><span class="mono" title="Average robot score of the ${p.known} drivers on it">avg ${Math.round(b.avg)}</span><span class="mute" style="font-size:12px">${b.loved === p.known ? "everyone's favourite" : b.loved ? b.loved + " of " + p.known + " on their favourite" : "nobody's favourite, but the best fit"}${b.estN ? ", " + b.estN + " estimated" : ""}</span></div>`;
+    const top = p.options.slice(1, 3);
+    const more = !b ? "" : `<div class="mute" style="font-size:12px;margin-top:8px">${top.length ? "Next best shared: " + top.map((o) => esc(o.robot) + " <span class='mono'>" + Math.round(o.avg) + "</span>").join(" · ") : ""}${p.split ? `<br>Or split: ${p.split.per.map((x) => esc(x.n) + " on " + esc(x.robot)).join(", ")} <span class="mono">avg ${Math.round(p.split.avg)}</span>${p.split.avg > b.avg + 1 ? ' <b class="up">beats one shared robot</b>' : ""}` : ""}</div>`;
+    return `<div class="card" style="${mine ? "border-color:var(--acc)" : ""}"><h3>Alliance ${a.n} <span class="sp">${a.members.slice(0, size).map(esc).join(" · ")}</span></h3>${verdict}
+      <div style="overflow:auto"><table class="mini"><thead><tr><th>Driver</th><th>Favourite robot</th><th>Next best</th><th title="Score on the robot the alliance should run">On the plan</th></tr></thead><tbody>${rows}</tbody></table></div>${more}</div>`;
+  }).join("");
+  const age = Math.round((Date.now() - FPR.fetchedAt) / 36e5);
+  return `<section>${head(useReal ? "<span class='chip acc'>Using the real alliances</span>" : "<span class='chip'>Projected alliances (selection hasn't happened)</span>")}
+    <div class="mute" style="font-size:12.5px;margin-bottom:12px">Robot scores are First Pick's 3v3 robot score for each driver (their top 5 robots). The plan robot is the one with the highest average across the ${size} playing drivers; a robot outside someone's top 5 counts as a bit under their 5th best and is marked <b>est.</b> Robot data pulled ${age < 1 ? "under an hour" : age + " h"} ago${noFit.size ? " · no data for " + [...noFit].map(esc).join(", ") : ""}.</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:12px">${cards}</div></section>`;
+}
+
 let SELVIEW = "real"; // finished selections open on what really happened
 function vSelection() {
   const src = selSource();
