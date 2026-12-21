@@ -728,7 +728,7 @@ const buildROBM = (only, prior) => {
     ROBM.drv.forEach((v, k) => drv.set(k, v)); ROBM.lrn.forEach((v, b) => lrn.set(b, v));
     for (const [by, x] of [[byD, drv], [byL, lrn]]) for (const [k, ri] of by) { const v = x.get(k) || 0; if (v) for (const [i, c] of ri) pred[i] += c * v; }
     for (let it = 0; it < 30; it++) solve(byR, rob, 6, prior);
-  } else for (let it = 0; it < 30; it++) { solve(byD, drv, 2); solve(byR, rob, 6, prior); solve(byL, lrn, 50); }
+  } else for (let it = 0; it < 30; it++) { solve(byD, drv, 0.5); solve(byR, rob, 6, prior); solve(byL, lrn, 50); } // driver ridge 0.5 (was 2): backtest on the last 6 days of 3v3s, margin error 94.8 vs 98.5, winners 75.2% vs 74.7%
   // centre robots on the play-weighted average robot
   const n = new Map(), wsum = new Map(); byR.forEach((ri, t) => { n.set(t, ri.length); wsum.set(t, ri.reduce((s, [i]) => s + rows[i].w, 0)); });
   const tw = [...wsum.values()].reduce((s, v) => s + v, 0) || 1, avg = [...rob].reduce((s, [t, v]) => s + v * wsum.get(t), 0) / tw;
@@ -994,8 +994,10 @@ function robotStats(keep = () => true) {
   });
   const z = (k) => { const v = list.map((r) => r[k]).filter((x) => x != null), m = mean(v), s = sd(v); return (r) => (r[k] == null ? -0.5 : (r[k] - m) / s); };
   const zE = z("edge"), zP = z("adjPts1"), zT = z("topShare");
+  // The robot score is match results only: the edge from the joint model (what the robot adds to 3v3 winning margins
+  // beyond who drove it). No specs and no popularity (it used to be 15% "how many top drivers pick it").
   // Robots with only a few tracked 3v3 games are pulled toward an average robot (60) until they build a record.
-  list.forEach((r) => { r.rs = (0.85 * zE(r) + 0.15 * zT(r)) * (r.edgeN / (r.edgeN + 20)); r.conf = r.games >= 1000 ? 3 : r.games >= 250 ? 2 : 1; });
+  list.forEach((r) => { r.rs = zE(r) * (r.edgeN / (r.edgeN + 20)); r.conf = r.games >= 1000 ? 3 : r.games >= 250 ? 2 : 1; });
   list.sort((a, b) => b.rs - a.rs);
   const rsd = sd(list.map((r) => r.rs)), rm = mean(list.map((r) => r.rs));
   // 60 = an average robot; each standard deviation is 15 points.
@@ -1035,7 +1037,7 @@ let ROBFIT = null; const buildROBFIT = () => {
   const loo = Math.sqrt(le / sw);
   const per = F.b.map((v, j) => v / sdv[j]), c0 = F.b0 - F.b.reduce((a, v, j) => a + (v * mu[j]) / sdv[j], 0);
   const pred = (t) => (SPECS[t] && SPECS[t][5] > 0 ? c0 + SPECK.reduce((a, k, j) => a + per[j] * SPECS[t][k[3]], 0) : null);
-  ROBOTS.forEach((r) => { r.spec = pred(r.team); r.est = r.spec == null ? r.rscore : (r.edgeN * r.rscore + 150 * r.spec) / (r.edgeN + 150); });
+  ROBOTS.forEach((r) => { r.spec = pred(r.team); r.est = r.rscore; }); // match data only: specs never feed a score
   return { per, step: F.b, c0, mu, sdv, loo, base, r2: 1 - (loo * loo) / (base * base), n: rows.length, pred };
 };
 
@@ -2328,7 +2330,7 @@ function specCard() {
       <p class="chartcap">Bar = points of robot score for one typical step in that stat (one standard deviation across robots). Every stat adds on its own: fire rate isn't a multiplier. ${zero.length ? `Top speed, shooting on the move, climb and ${zero.join(", ")} added nothing once the rest were in, so they're left at 0.` : "Top speed, shooting on the move and climb added nothing once the rest were in."} Specs alone get within about ${fmt(F.loo, 1)} points of a robot's rating (vs ${fmt(F.base, 1)} knowing nothing), checked by leaving each robot out of the fit: they explain about ${pct(Math.max(0, F.r2))} of the difference between robots. The rest is how it plays in practice.</p></div>
       <div style="overflow:auto"><table class="mini"><thead><tr><th>Robot</th><th class="num" title="Shots per second">Fire</th><th class="num" title="Balls per second">Intake</th><th class="num">Hopper</th><th class="num" title="rad/s">Turn</th><th class="num" title="m/s²">Accel</th><th class="num" title="What the specs alone predict">Specs say</th><th class="num">Rated</th></tr></thead><tbody>
       ${rows.map((r) => { const s = SPECS[r.team], gap = r.rscore - r.spec; return `<tr data-robopen="${r.team}" style="cursor:pointer"><td><b>${r.team}</b> <span class="mute rname">${esc(robotName(r.team))}</span>${r.isNew ? ' <span class="chip acc" style="padding:1px 5px">NEW</span>' : ""}</td><td class="num mono">${fmt(s[5], s[5] % 1 ? 1 : 0)}</td><td class="num mono">${s[4]}</td><td class="num mono">${s[3]}</td><td class="num mono">${fmt(s[1], 1)}</td><td class="num mono">${fmt(s[2], 1)}</td><td class="num mono"><b>${Math.round(r.spec)}</b></td><td class="num">${scChip(r.rscore)} <span class="mono ${gap > 4 ? "up" : gap < -4 ? "down" : "dim"}" style="font-size:11px">${gap > 0 ? "+" : ""}${Math.round(gap)}</span></td></tr>`; }).join("")}
-      </tbody></table><p class="chartcap">Green = plays better than its specs, red = worse. New robots lean on "specs say" in practice advice until they have real games. ${ROBOTS.filter((r) => SPECS[r.team] && !(SPECS[r.team][5] > 0)).map((r) => `<b>${r.team}</b>`).join(", ")} ${ROBOTS.some((r) => SPECS[r.team] && !(SPECS[r.team][5] > 0)) ? "has no shooter (it hoards and feeds with a huge hopper and fast intake), so the equation doesn't apply to it; it's rated only on how it actually plays." : ""}</p></div>
+      </tbody></table><p class="chartcap">Green = plays better than its specs, red = worse. For comparison only: specs never feed the robot score, which comes from match results alone. ${ROBOTS.filter((r) => SPECS[r.team] && !(SPECS[r.team][5] > 0)).map((r) => `<b>${r.team}</b>`).join(", ")} ${ROBOTS.some((r) => SPECS[r.team] && !(SPECS[r.team][5] > 0)) ? "has no shooter (it hoards and feeds with a huge hopper and fast intake), so the equation doesn't apply to it; it's rated only on how it actually plays." : ""}</p></div>
     </div></div>`;
 }
 function myRobotsSection(mine, allowed) {
@@ -2346,9 +2348,9 @@ function myRobotsSection(mine, allowed) {
   const specWhy = (t) => (ROBFIT && SPECS[t] ? SPECK.map((k, j) => [k, ROBFIT.per[j] * (SPECS[t][k[3]] - ROBFIT.mu[j]), SPECS[t][k[3]]]).filter((x) => x[1] > 1).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, , v]) => `${k[1].toLowerCase()} ${fmt(v, v % 1 ? 1 : 0)} ${k[2]}`).join(", ") : "");
   const why = (m) => {
     const sw = specWhy(m.r.team);
-    const strength = m.r.spec != null && m.r.edgeN < 400 ? `Specs say ${Math.round(m.r.spec)}; rated ${m.r.rscore} from only ${fmt(m.r.edgeN)} tracked games` : `Robot ${m.r.rscore}${sw ? "" : ""}`;
+    const strength = m.r.edgeN < 400 ? `Robot ${m.r.rscore}, from only ${fmt(m.r.edgeN)} tracked games` : `Robot ${m.r.rscore}`;
     const you = played(m) ? `you're ${skx(m.skill)} on it over ${fmt(m.g)} games` : "you haven't played it yet";
-    return `${strength}${sw ? ` · strong on ${sw}` : ""} · ${you} · about <b style="color:var(--text)">${Math.round(m.fitPot)}</b> once practised (your best now: ${Math.round(bestFit)} on ${best?.r.team ?? "—"})`;
+    return `${strength} · ${you} · about <b style="color:var(--text)">${Math.round(m.fitPot)}</b> once practised (your best now: ${Math.round(bestFit)} on ${best?.r.team ?? "—"})`;
   };
   const avoid = top.filter((m) => m.ms.length >= 8 && m.onR != null && m.onR < 0.85).slice(-2);
   const skx = (k) => `<span style="color:${k >= 1 ? "var(--good)" : "var(--red)"}">×${k.toFixed(2)}</span>`;
