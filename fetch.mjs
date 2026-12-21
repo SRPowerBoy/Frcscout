@@ -290,7 +290,9 @@ const canonDiv = (d, at) => ({
   ...(d.sel ? { sel: { ...d.sel, declined: cArr(d.sel.declined, at), turn: canon(d.sel.turn, at), pending: canon(d.sel.pending, at) } } : {}),
 });
 const profiles = {}, robotNames = {};
-// data.js keeps the newest 60 matches per driver (150 for drivers in current events and pinned ones) to stay small.
+// data.js keeps the newest 150 matches for every driver. (It used to keep only 60 for drivers outside live events, so a
+// driver's score jumped when an event they were in ended and 90 of their games dropped out. Same cap for everyone
+// costs only ~10% more data.)
 const outNames = new Set([...seen].map(current));
 for (const n of outNames) {
   const c = profCache[n];
@@ -299,8 +301,7 @@ for (const n of outNames) {
   // Matches cached under an old name (before we knew about the rename) belong to this player too.
   const keep = new Map((rest.recent || []).map((m) => [m[0], m]));
   for (const [k, o] of Object.entries(profCache)) if (k !== n && o && !o.missing && current(k) === n) (o.recent || []).forEach((m) => !keep.has(m[0]) && keep.set(m[0], m));
-  const isHot = hot.has(n) || (rest.was || []).some(([o]) => hot.has(o));
-  const recent = [...keep.values()].sort((a, b) => b[0] - a[0]).slice(0, isHot ? 150 : 60).map((m) => { const r = [...m]; r[4] = cArr(m[4], m[0]); r[5] = cArr(m[5], m[0]); return r; });
+  const recent = [...keep.values()].sort((a, b) => b[0] - a[0]).slice(0, 150).map((m) => { const r = [...m]; r[4] = cArr(m[4], m[0]); r[5] = cArr(m[5], m[0]); return r; });
   const { rbn, ...keepRest } = rest;
   Object.assign(robotNames, rbn || {});
   profiles[n] = { ...keepRest, recent };
