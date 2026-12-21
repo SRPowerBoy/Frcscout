@@ -94,6 +94,7 @@ section{padding:20px 0}
 .seg{display:inline-flex;border:1px solid var(--line2);border-radius:4px;overflow:hidden}
 .seg button{border:0;border-right:1px solid var(--line2);background:none;padding:8px 13px;color:var(--mute);cursor:pointer;font:700 13.5px var(--cond);letter-spacing:.8px;text-transform:uppercase}
 .seg button:last-child{border-right:0}
+.whyb.on{border-color:var(--acc);color:var(--acc)}.whyl{margin:0;padding-left:18px;font-size:13px;line-height:1.5}.whyl li{margin:4px 0}.cmpr td{white-space:nowrap}.cmpr td:first-child{white-space:normal;min-width:170px}
 .seg button:hover{color:var(--text)}
 .seg button.on{background:var(--acc);color:var(--ink)}
 
@@ -1726,6 +1727,81 @@ function pairStats(a, b, ms) {
 }
 const mainRobot = (n) => { const c = new Map(); RM.filter((x) => x.owner === n).slice(0, 30).forEach((x) => c.set(x.team, (c.get(x.team) || 0) + 1)); const t = [...c.entries()].sort((a, b) => b[1] - a[1])[0]; return t ? t[0] : null; };
 let CMPPAIR = "", CMPKIND = "all", CMPMORE = false;
+// Robot types, from each robot's specs (fire rate, and how fast it can move while shooting).
+const RTYPES = { fast: ["Fast shooters", "fire 18+ shots/s"], move: ["Shoot on the move", "under 18 shots/s, shoots while moving 2+ m/s"], still: ["Stop and shoot", "under 18 shots/s, has to slow down to shoot"], none: ["No shooter", "feeders and hoarders"] };
+const robotType = (t) => { const s = SPECS[t]; return !s ? null : !(s[5] > 0) ? "none" : s[5] >= 18 ? "fast" : s[6] >= 2 ? "move" : "still"; };
+let CMPWHY = "", CMPRMODE = "team", CMPRTYPE = "all", CMPRALL = false;
+// How well a driver scores on each robot (and robot type): their points per robot vs what the average driver scores on
+// that robot in the same mode. Few games lean toward the driver's usual level across all robots.
+const CRS = new Map();
+function cmpRobotSkill(name, mode) {
+  const key = name + "|" + mode; if (CRS.has(key)) return CRS.get(key);
+  const by = new Map(), types = new Map(); let A = 0, B = 0, Wt = 0;
+  const add = (m, k, x, w, norm) => { let a = m.get(k); if (!a) m.set(k, (a = { k, n: 0, w: 0, l: 0, a: 0, b: 0, wt: 0 })); a.n++; a.wt += w; a.a += w * (x.s / (1 + x.mates.length)); a.b += w * norm; if (x.win === 1) a.w++; else if (x.win === 0) a.l++; };
+  for (const x of RM) {
+    if (x.owner !== name || x.solo || x.size < 2 || (mode !== "team" && x.size !== +mode)) continue;
+    const norm = ROBNORM(x.team, x.size); if (!norm) continue;
+    const w = rw(x.at), ty = robotType(x.team); add(by, x.team, x, w, norm); if (ty) add(types, ty, x, w, norm);
+    A += w * (x.s / (1 + x.mates.length)); B += w * norm; Wt += w;
+  }
+  const overall = B ? (A / B * Wt + 3) / (Wt + 3) : 1, fin = (a) => ((a.v = ((a.a / a.b) * a.wt + overall * 3) / (a.wt + 3)), a);
+  const out = { overall, n: [...by.values()].reduce((s, a) => s + a.n, 0), by: new Map([...by].map(([k, a]) => [k, fin(a)])), types: new Map([...types].map(([k, a]) => [k, fin(a)])) };
+  CRS.set(key, out); return out;
+}
+const relPct = (v) => signed(Math.round((v - 1) * 100) || 0) + "%";
+const relCell = (a) => (a ? `<b class="mono" style="color:${a.v >= 1 ? "var(--good)" : "var(--red)"}">${relPct(a.v)}</b> <span class="dim" style="font-size:11.5px">${a.n} g · ${a.w}-${a.l}</span>` : `<span class="dim">—</span>`);
+function cmpRobotsSec(fs) {
+  const head = `<div class="sec-h"><h2>Robots and robot types</h2><p>Points each driver scores per robot on a robot, compared with what the average driver scores on that same robot in the same mode. +20% means 20% more than normal for that robot. With only a few games the number leans toward the driver's usual level. Green marks the best of drivers with 3+ games.</p></div>`;
+  if (!FULL) return `<section>${head}${loadingFull("the robot comparison")}</section>`;
+  const sk = fs.map((f) => cmpRobotSkill(f.name, CMPRMODE));
+  const bestIdx = (cells) => { const ok = cells.map((a, i) => (a && a.n >= 3 ? a.v : -1)), b = Math.max(...ok); return fs.length > 1 && b > 0 && ok.filter((v) => v === b).length === 1 ? ok.indexOf(b) : -1; };
+  const row = (label, cells) => { const bi = bestIdx(cells); return `<tr><td>${label}</td>${cells.map((a, i) => `<td class="${i === bi ? "best" : ""}">${relCell(a)}</td>`).join("")}</tr>`; };
+  const th = `<thead><tr><th></th>${fs.map((f) => `<th>${esc(f.name)}</th>`).join("")}</tr></thead>`;
+  const overallRow = `<tr><td><b>All robots</b></td>${sk.map((s, i) => `<td>${s.n ? `<b class="mono" style="color:${s.overall >= 1 ? "var(--good)" : "var(--red)"}">${relPct(s.overall)}</b> <span class="dim" style="font-size:11.5px">${s.n} g</span>` : '<span class="dim">—</span>'}</td>`).join("")}</tr>`;
+  const types = `<div class="card" style="overflow:auto"><h3>By robot type</h3><table class="mini cmpr">${th}<tbody>${overallRow}${Object.entries(RTYPES).map(([k, [l, d]]) => row(`<b>${l}</b> <span class="dim" style="font-size:11.5px">${d}</span>`, sk.map((s) => s.types.get(k)))).join("")}</tbody></table></div>`;
+  const bots = [...new Set(sk.flatMap((s) => [...s.by.keys()]))].filter((t) => CMPRTYPE === "all" || robotType(t) === CMPRTYPE).map((t) => ({ t, n: sk.reduce((s, x) => s + (x.by.get(t)?.n || 0), 0) })).sort((a, b) => b.n - a.n);
+  const rs = new Map((ROBOTS || []).map((r) => [r.team, r.rscore])), showN = CMPRALL ? 999 : 12;
+  const robotsCard = `<div class="card" style="overflow:auto;margin-top:12px"><h3>By robot <span class="sp">${bots.length} robot${bots.length === 1 ? "" : "s"} these drivers have played</span></h3>${bots.length ? `<table class="mini cmpr">${th}<tbody>${bots.slice(0, showN).map(({ t }) => row(`<b>${t}</b> <span class="dim rname" title="${esc(robotName(t))}">${esc(robotName(t))}</span>${rs.has(t) ? ` <span class="chip" style="padding:1px 5px" title="Robot score">${rs.get(t)}</span>` : ""}${robotType(t) ? ` <span class="dim" style="font-size:11px">${RTYPES[robotType(t)][0]}</span>` : ""}`, sk.map((s) => s.by.get(t)))).join("")}</tbody></table>${bots.length > showN ? `<div style="margin-top:10px"><button class="btn sm" data-cmprall>Show all ${bots.length}</button></div>` : ""}` : `<div class="empty"><h4>No tracked games on robots of this type</h4></div>`}</div>`;
+  const tools = `<div class="tools"><div class="seg">${[["team", "2v2 + 3v3"], ["3", "3v3"], ["2", "2v2"]].map(([k, l]) => `<button data-cmprmode="${k}" class="${CMPRMODE === k ? "on" : ""}">${l}</button>`).join("")}</div><select data-cmprtype><option value="all">Every robot type</option>${Object.entries(RTYPES).map(([k, [l]]) => `<option value="${k}" ${CMPRTYPE === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>`;
+  return `<section>${head}${tools}${types}${robotsCard}</section>`;
+}
+// "Why are they better?": the gap between two drivers' Scout scores, split into the parts of the score, plus what
+// their robot games show.
+function whyPanel(x, me) {
+  const L = { def: "Defense", sco: "Adjusted scoring", own: "Event scoring", rating: "Ranked rating", opr: "Match rating", results: "Tournament results", exp: "Experience", elo: "Elo" };
+  const why = { sco: "scores more points for the partners, opponents and robots they get", opr: "wins matches by bigger margins", elo: "has beaten stronger drivers more often", exp: "has played more games and events", def: "holds opponents further below what they usually score", results: "places higher at tournaments", own: "scores more of their own points at official events", rating: "has a higher ranked rating" };
+  const whyYou = { sco: "score more points for the partners, opponents and robots you get", opr: "win matches by bigger margins", elo: "have beaten stronger drivers more often", exp: "have played more games and events", def: "hold opponents further below what they usually score", results: "place higher at tournaments", own: "score more of your own points at official events", rating: "have a higher ranked rating" };
+  const showV = (k, v) => (k === "sco" || k === "def" ? signed(Math.round(v)) + " pts" : k === "rating" || k === "elo" ? fmt(Math.round(v)) : k === "own" ? fmt(v) + " pts" : k === "opr" ? signed(Math.round(v)) : k === "exp" ? v.toFixed(2) : pct(v));
+  const ptsPer = SC ? 49 / ((x.comp >= SC.cmed ? SC.cmax - SC.cmed : SC.cmed - SC.cmin) || 1) : 10;
+  const parts = Object.keys(W).filter((k) => W[k] && SC?.st?.[k]?.s && x.m && me.m).map((k) => ({ k, d: (W[k] * (x.m[k] - me.m[k])) / SC.st[k].s * ptsPer, xv: x.m[k], mv: me.m[k] })).sort((a, b) => b.d - a.d);
+  const ahead = x.score > me.score, you = me.name === ME ? "you" : esc(me.name), your = me.name === ME ? "your" : esc(me.name) + "'s";
+  const mx = Math.max(1, ...parts.map((p) => Math.abs(p.d)));
+  const bar = (p) => `<div style="display:grid;grid-template-columns:170px 1fr 70px;gap:10px;align-items:center;margin:6px 0"><div style="font-size:13px">${L[p.k] || p.k} <span class="dim">${Math.round(W[p.k] * 100)}%</span></div>
+    <div><div class="bar"><i style="width:${Math.max(2, (Math.abs(p.d) / mx) * 100)}%;background:${p.d >= 0 ? "var(--good)" : "var(--red)"}"></i></div><div class="dim" style="font-size:11.5px;margin-top:2px">${esc(x.name)} ${p.k === "exp" ? fmt(x.games) + " games" : showV(p.k, p.xv)} · ${you} ${p.k === "exp" ? fmt(me.games) + " games" : showV(p.k, p.mv)}${p.d > 0.3 ? ` — ${esc(x.name)} ${why[p.k]}` : p.d < -0.3 ? ` — ${you} ${me.name === ME ? whyYou[p.k] : why[p.k]}` : ""}</div></div>
+    <div class="num mono" style="color:${p.d >= 0 ? "var(--good)" : "var(--red)"}">${p.d >= 0 ? "+" : "−"}${fmt(Math.abs(p.d), 1)}</div></div>`;
+  // What their robot games say
+  const notes = [], mine = [];
+  if (FULL) {
+    const a = cmpRobotSkill(x.name, "team"), b = cmpRobotSkill(me.name, "team"), rsc = new Map((ROBOTS || []).map((r) => [r.team, r.rscore]));
+    const ma = mainRobot(x.name), mb = mainRobot(me.name);
+    if (ma && mb && ma !== mb && rsc.has(ma) && rsc.has(mb)) (rsc.get(ma) > rsc.get(mb) + 2 ? notes : rsc.get(mb) > rsc.get(ma) + 2 ? mine : []).push(`${esc(x.name)} mostly plays <b>${ma} ${esc(robotName(ma))}</b> (robot score ${rsc.get(ma)}); ${you} mostly play${me.name === ME ? "" : "s"} <b>${mb} ${esc(robotName(mb))}</b> (${rsc.get(mb)}).`);
+    if (a.n >= 5 && b.n >= 5 && Math.abs(a.overall - b.overall) >= 0.05) (a.overall > b.overall ? notes : mine).push(`Across every robot, ${esc(x.name)} scores <b>${relPct(a.overall)}</b> vs each robot's normal; ${you} score${me.name === ME ? "" : "s"} <b>${relPct(b.overall)}</b>.`);
+    const shared = [...a.by.values()].filter((r) => r.n >= 3 && b.by.get(r.k)?.n >= 3).map((r) => ({ t: r.k, ra: r, rb: b.by.get(r.k), d: r.v - b.by.get(r.k).v })).sort((p, q) => q.d - p.d);
+    shared.filter((s) => s.d >= 0.08).slice(0, 2).forEach((s) => notes.push(`On <b>${s.t} ${esc(robotName(s.t))}</b>, which you both play, ${esc(x.name)} scores <b>${relPct(s.ra.v)}</b> (${s.ra.n} games) vs ${your} <b>${relPct(s.rb.v)}</b> (${s.rb.n}).`));
+    shared.filter((s) => s.d <= -0.08).slice(-2).reverse().forEach((s) => mine.push(`On <b>${s.t} ${esc(robotName(s.t))}</b>, ${you} score${me.name === ME ? "" : "s"} <b>${relPct(s.rb.v)}</b> vs ${esc(x.name)}'s <b>${relPct(s.ra.v)}</b>.`));
+    for (const [k, [l]] of Object.entries(RTYPES)) { const ta = a.types.get(k), tb = b.types.get(k); if (ta?.n >= 3 && tb?.n >= 3 && Math.abs(ta.v - tb.v) >= 0.1) (ta.v > tb.v ? notes : mine).push(`On <b>${l.toLowerCase()}</b>: ${esc(x.name)} ${relPct(ta.v)}, ${you} ${relPct(tb.v)}.`); else if (ta?.n >= 5 && !tb) notes.push(`${esc(x.name)} has ${ta.n} games on <b>${l.toLowerCase()}</b>; ${you} ${me.name === ME ? "have" : "has"} none tracked.`); }
+  }
+  if (x.r3?.placed && me.r3?.placed && Math.abs(x.r3.rating - me.r3.rating) >= 50) (x.r3.rating > me.r3.rating ? notes : mine).push(`3v3 ranked: ${esc(x.name)} ${rankBadge(x.r3)} vs ${your} ${rankBadge(me.r3)}.`);
+  if (x.games > me.games * 1.5 && x.games - me.games > 100) notes.push(`${esc(x.name)} has played <b>${fmt(x.games)}</b> games (${fmt(x.hours)} h); ${you} ${me.name === ME ? "have" : "has"} ${fmt(me.games)}.`);
+  const plus = parts.filter((p) => p.d > 0.3), minus = parts.filter((p) => p.d < -0.3);
+  const title = ahead ? `Why ${esc(x.name)} is better than ${you}` : x.score === me.score ? `${esc(x.name)} and ${you}: where each is ahead` : `${esc(x.name)} is behind ${you}: here's where they still beat ${you}`;
+  return `<div class="card why" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><h3 style="margin:0">${title} <span class="sp">Scout score ${x.score} vs ${me.score}</span></h3><button class="btn sm" data-cmpwhy="">Close</button></div>
+    <p class="mute" style="font-size:13px;margin:8px 0 4px">Each part of the Scout score, in score points: green is how much ${esc(x.name)} gains on ${you} from that part, red is where ${you} gain${me.name === ME ? "" : "s"} it back. Biggest first.</p>
+    ${plus.length ? plus.map(bar).join("") : `<p class="mute">${esc(x.name)} isn't ahead on any part of the score.</p>`}
+    ${minus.length ? `<div class="mute" style="font-size:12px;text-transform:uppercase;letter-spacing:.8px;margin:12px 0 2px">Where ${you} ${me.name === ME ? "are" : "is"} ahead</div>${minus.reverse().map(bar).join("")}` : ""}
+    ${notes.length || mine.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:14px">${notes.length ? `<div><h4 style="margin:0 0 6px">What else ${esc(x.name)} has on ${you}</h4><ul class="whyl">${notes.map((n) => `<li>${n}</li>`).join("")}</ul></div>` : ""}${mine.length ? `<div><h4 style="margin:0 0 6px">What ${you} ${me.name === ME ? "have" : "has"} on them</h4><ul class="whyl">${mine.map((n) => `<li>${n}</li>`).join("")}</ul></div>` : ""}</div>` : !FULL ? `<p class="dim" style="font-size:12px;margin-top:10px">Robot details appear once the full data loads.</p>` : ""}
+  </div>`;
+}
 function vCompare() {
   const fs = CMP.map((n) => byName[n]);
   const mr = new Map(fs.map((f) => [f.name, FULL && D.profiles[f.name] ? myRobots(f.name)?.[0] : null]));
@@ -1754,6 +1830,9 @@ function vCompare() {
     ["Playoff record", (f) => f.recordP[0] / Math.max(1, f.recordP[0] + f.recordP[1]), (f) => (f.recordP[0] + f.recordP[1] ? f.recordP.join("-") : "—")],
     ["Data", (f) => f.conf, (f) => confBars(f.conf)],
   ];
+  const base = fs.find((f) => f.name === ME) || fs[0], whyF = fs.find((f) => f.name === CMPWHY && f !== base);
+  const whyBtn = (f) => (fs.length > 1 && f !== base ? `<button class="btn sm whyb ${whyF === f ? "on" : ""}" data-cmpwhy="${whyF === f ? "" : esc(f.name)}" title="Break down why ${esc(f.name)} scores higher or lower than ${esc(base.name)}">${f.score > base.score ? "Why better than" : f.score < base.score ? "Why behind" : "Why tied with"} ${base.name === ME ? "me" : esc(base.name)}?</button>` : "");
+  const whyCard = whyF ? whyPanel(whyF, base) : "";
   // Everyone's shape on one radar, overlapping, one colour each
   const sks = Object.keys(W).filter((k) => W[k]);
   const shape = fs.length ? `<div class="card" style="margin-top:14px"><h3>Shapes, overlaid <span class="sp">percentile in each part of the score · dashed ring = median driver</span></h3>${legend(fs.map((f, i) => [SER[i], esc(f.name)]))}${radarChart(sks.map((k) => PCL[k]), fs.map((f, i) => ({ name: f.name, vals: sks.map((k) => f.pc[k]), color: SER[i] })), { size: 340 })}</div>` : "";
@@ -1788,9 +1867,9 @@ function vCompare() {
   return `<section><div class="sec-h"><h2>Compare drivers</h2><p>Up to 4 side by side. Green marks the best in each row.</p></div>
   <div class="tools"><div class="search">${ic("search", 15)}<input id="cmpadd" list="dl-all" placeholder="Add a driver…" ${CMP.length >= 4 ? "disabled" : ""}></div>
   ${ME && byName[ME] && !CMP.includes(ME) && CMP.length < 4 ? `<button class="btn" data-cmpme>+ Me</button>` : ""}${CMP.length ? `<button class="btn" data-cmpclear>Clear</button>` : ""}${CMP.length > 1 ? `<button class="btn" data-cmpbuild>Build an alliance from these</button>` : ""}<span class="mute">Tip: the Compare button in any driver's panel adds them here.</span></div>
-  ${fs.length ? `<div class="card" style="overflow:auto"><table class="cmptbl"><thead><tr><th></th>${fs.map((f) => `<th class="cmpcol"><div class="nm" data-p="${esc(f.name)}">${esc(f.name)}</div>${teamTag(f.team)} <button class="rm" data-cmprm="${esc(f.name)}">remove</button></th>`).join("")}</tr></thead><tbody>
+  ${fs.length ? `<div class="card" style="overflow:auto"><table class="cmptbl"><thead><tr><th></th>${fs.map((f) => `<th class="cmpcol"><div class="nm" data-p="${esc(f.name)}">${esc(f.name)}</div>${teamTag(f.team)} <button class="rm" data-cmprm="${esc(f.name)}">remove</button>${whyBtn(f) ? `<div style="margin-top:6px">${whyBtn(f)}</div>` : ""}</th>`).join("")}</tr></thead><tbody>
     ${rows.map(([l, v, r]) => { const vals = fs.map(v), best = Math.max(...vals); return `<tr><td>${l}</td>${fs.map((f, i) => `<td class="${fs.length > 1 && l !== "Main robot lately" && vals[i] === best && vals.filter((x) => x === best).length === 1 ? "best" : ""}">${r(f)}</td>`).join("")}</tr>`; }).join("")}
-  </tbody></table></div>${shape}${comp}
+  </tbody></table></div>${whyCard}${shape}${comp}${cmpRobotsSec(fs)}
   ${h2h.length ? `<section><div class="sec-h"><h2>Head to head</h2><p>From every shared match below. Points are per robot on each one's alliance.</p></div><div class="card" style="overflow:auto"><table class="mini"><thead><tr><th>Pair</th><th class="num">Record vs</th><th class="num">Pts vs (each)</th><th class="num">Record together</th><th class="num">Pts together</th><th class="num" title="Model estimate for a 1v1">1st wins 1v1</th><th class="num" title="Model estimate: the pair as a 2v2 alliance vs two top-10% drivers">Pair vs top-10% duo</th></tr></thead><tbody>${h2h.join("")}</tbody></table></div></section>` : ""}
   ${matchesSec}`
   : `<div class="empty"><h4>Nobody to compare yet</h4>Type a driver's name above, or open any driver and hit Compare.</div>`}</section>`;
@@ -2003,6 +2082,20 @@ function planAlliance(members, size) {
   if (robots.length >= known.length && known.length <= 4) rec(0, new Set(), []);
   return { fits, best: options[0], options, split, known: known.length, play };
 }
+
+// Per robot: every driver in the division who plays it, most games first. Preference = how much they play it, not just how well.
+function robotDemand(pool, als) {
+  const allyOf = new Map(); als.forEach((al) => al.members.forEach((n, j) => allyOf.set(n, { n: al.n, backup: j >= 3 })));
+  const byRobot = new Map(Object.values(FPR.robots).flat().map((r) => [r[0], []]));
+  for (const f of pool) {
+    const rows = fpRows(f.name); if (!rows) continue;
+    const tot = rows.reduce((q, r) => q + r[1], 0) || 1;
+    rows.forEach(([robot, games, s3, , , sc]) => byRobot.get(robot)?.push({ name: f.name, games, share: games / tot, s: s3 ?? sc, al: allyOf.get(f.name) }));
+  }
+  const list = [...byRobot].map(([robot, ds]) => ({ robot, ds: ds.sort((a, b) => b.games - a.games), games: ds.reduce((q, d) => q + d.games, 0) })).sort((a, b) => b.ds.length - a.ds.length || b.games - a.games);
+  const one = (d) => `<span style="white-space:nowrap" title="${d.games} games, ${Math.round(d.share * 100)}% of their top-5 robot games, robot score ${d.s}">${nameLink(d.name)}${d.al ? ` <span class="mono dim" style="font-size:11px">A${d.al.n}${d.al.backup ? "b" : ""}</span>` : ""} <span class="mono">${d.games}</span></span>`;
+  return `<div class="card" style="overflow:auto"><table class="mini"><thead><tr><th>Robot</th><th class="num" title="Drivers here with it in their top 5">Drivers</th><th>Plays it the most (games)</th></tr></thead><tbody>${list.map((r) => `<tr class="${r.ds.length ? "" : "dim"}"><td><b>${esc(r.robot)}</b></td><td class="num mono">${r.ds.length}</td><td style="line-height:1.9">${r.ds.length ? r.ds.slice(0, 8).map(one).join(" · ") + (r.ds.length > 8 ? ` <span class="mute">+${r.ds.length - 8} more</span>` : "") : '<span class="mute">nobody here</span>'}</td></tr>`).join("")}</tbody></table></div>`;
+}
 function vAllyRobots() {
   const head = (extra) => `<div class="sec-h"><h2>Alliance robots</h2><p>Each driver's favourite robots and the one robot each alliance should all run. ${extra || ""}</p></div>`;
   if (!FPR) return `<section>${head()}<div class="empty"><h4>Robot data missing</h4>Run <code>node fetch-robots.mjs</code> in the corgi-scout folder (it pulls it from First Pick), then reload.</div></section>`;
@@ -2041,7 +2134,8 @@ function vAllyRobots() {
   const age = Math.round((Date.now() - FPR.fetchedAt) / 36e5);
   return `<section>${head(useReal ? "<span class='chip acc'>Using the real alliances</span>" : "<span class='chip'>Projected alliances (selection hasn't happened)</span>")}
     <div class="mute" style="font-size:12.5px;margin-bottom:12px">Robot scores are First Pick's 3v3 robot score for each driver (their top 5 robots). The plan robot is the one with the highest average across the ${size} playing drivers; a robot outside someone's top 5 counts as a bit under their 5th best and is marked <b>est.</b> Robot data pulled ${age < 1 ? "under an hour" : age + " h"} ago${noFit.size ? " · no data for " + [...noFit].map(esc).join(", ") : ""}.</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:12px">${cards}</div></section>`;
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:12px">${cards}</div></section>
+  <section><div class="sec-h"><h2>Every robot, and who wants it most</h2><p>All the drivers in this division, ranked per robot by how many games they've put on it (their top 5 robots). Alliance in brackets.</p></div>${robotDemand(src.pool, als)}</section>`;
 }
 
 let SELVIEW = "real"; // finished selections open on what really happened
@@ -2423,6 +2517,7 @@ function after() {
   const bp = document.querySelector("[data-bpool]"); if (bp) bp.onchange = () => { BLD.pool = bp.value; saveB(); render(); };
   const cpp = document.querySelector("[data-cmppair]"); if (cpp) cpp.onchange = () => { CMPPAIR = cpp.value; render(); };
   const cpk = document.querySelector("[data-cmpkind]"); if (cpk) cpk.onchange = () => { CMPKIND = cpk.value; render(); };
+  const crt = document.querySelector("[data-cmprtype]"); if (crt) crt.onchange = () => { CMPRTYPE = crt.value; CMPRALL = false; render(); };
   document.querySelectorAll("[data-slot]").forEach((inp) => (inp.onchange = () => { const [k, i] = inp.dataset.slot.split(":"); PRED[k][+i] = curName(inp.value.trim()); save(); render(); }));
   document.querySelectorAll("[data-predev]").forEach((sel) => (sel.onchange = () => { PREDEV = sel.value; PREDM = null; localStorage.setItem("scout-predev", PREDEV); render(); }));
   document.querySelectorAll("[data-predm]").forEach((sel) => (sel.onchange = () => { const e = D.events.find((x) => x.id === (document.querySelector("[data-predev]")?.value)); const m = e && eventMatches(e).find((x) => x.k === sel.value); PREDM = m ? m.k : null; if (m) { PRED.red = [...m.red.map(curName), "", "", ""].slice(0, 3); PRED.blue = [...m.blue.map(curName), "", "", ""].slice(0, 3); save(); } render(); }));
@@ -2476,6 +2571,9 @@ document.addEventListener("click", (e) => {
   if (t("[data-cmpme]")) { if (!CMP.includes(ME) && CMP.length < 4) { CMP.push(ME); save(); } return render(); }
   if (t("[data-cmpbuild]")) { BLD.als[0] = [...CMP.slice(0, 3), "", "", ""].slice(0, 3); BLD.als.forEach((al, k) => k && al.forEach((x, i) => CMP.slice(0, 3).includes(x) && (al[i] = ""))); saveB(); return go("builder"); }
   if (t("[data-cmpmore]")) { CMPMORE = true; return render(); }
+  if ((el = t("[data-cmpwhy]"))) { CMPWHY = el.dataset.cmpwhy; render(); if (CMPWHY) document.querySelector(".why")?.scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
+  if ((el = t("[data-cmprmode]"))) { CMPRMODE = el.dataset.cmprmode; return render(); }
+  if (t("[data-cmprall]")) { CMPRALL = true; return render(); }
   if ((el = t("[data-cmprm]"))) { CMP.splice(CMP.indexOf(el.dataset.cmprm), 1); save(); return render(); }
   if (t("[data-cmpclear]")) { CMP.length = 0; save(); return render(); }
   if ((el = t("[data-cmpadd]"))) { const n = el.dataset.cmpadd; if (!CMP.includes(n)) { if (CMP.length >= 4) CMP.shift(); CMP.push(n); save(); } closeDriver(); return go("compare"); }
@@ -2503,7 +2601,7 @@ function loadFull() {
     const F = window.SCOUT_DATA; if (!F) return;
     for (const [n, p] of Object.entries(F.profiles)) Object.assign((D.profiles[n] ||= { name: n }), p);
     D.history = F.history; initHist();
-    JUNK = prepRecent(); setALLM(); LINEUP = buildLINEUP(); ROBM = buildROBM(); initRobots(); initModes(); ROBMONTH.clear();
+    JUNK = prepRecent(); setALLM(); LINEUP = buildLINEUP(); ROBM = buildROBM(); initRobots(); initModes(); ROBMONTH.clear(); CRS.clear();
     ALL.forEach((f) => { f.p = D.profiles[f.name] || f.p; const p = f.p; f.H = PE[f.name] || f.H; f.bestRank = f.H.events.length ? f.H.events.reduce((b, e) => (e.rank / e.of < b.rank / b.of ? e : b)) : null; f.r3 = curSeason(p.ranked?.["3v3"]); f.r2 = curSeason(p.ranked?.["2v2"]); f.r1 = curSeason(p.ranked?.["1v1"]); });
     FULL = true; window.SCOUT_DATA = null;
     const y = window.scrollY; render(); window.scrollTo(0, y);

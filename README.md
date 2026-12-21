@@ -24,7 +24,7 @@ A scouting site for [FRS Simulator](https://frsim.com) REBUILT events and driver
 - **Driver panel:** every official qual and playoff match, community event results, lifetime match totals, ranked ladders and rating history.
 - **Robots:** three tabs. *Best with each robot*: pick a robot and see everyone who drove it in the past month, ranked (recent games count most, 1v1 left out). *Robot rankings*: every robot from best to worst. Each 3v3 match's winning margin is split between the drivers and their robots and solved for all of them together, so a robot only gets credit beyond its drivers' skill. Ranked games give every player's robot. Backtested on unseen matches: 72.4% of winners picked with robots vs 69.5% from drivers alone. *Your robots*: fit = robot score × your skill on it, where your skill is the points per robot you score on it vs what that robot normally scores (×1.00 = its norm).
 - **Junk games:** casual matches where a player's alliance scored under half their usual per robot, or the other side barely scored, are left out of every rating. Ranked and event games always count.
-- **Compare** up to 4 drivers, and a **match predictor** for any red vs blue lineup.
+- **Compare** up to 4 drivers: how each scores on every robot and robot type (fast shooters, shoot on the move, stop and shoot, no shooter), and a "Why better than me?" button that splits the Scout score gap into its parts plus robot differences. Also a **match predictor** for any red vs blue lineup.
 
 ## The scout score
 
