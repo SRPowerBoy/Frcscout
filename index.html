@@ -563,11 +563,24 @@ function buildALLM() {
 }
 // 3v3-only switch for the match models. Off: backtested on later matches, 3v3-only called 73.6% of 3v3 winners vs
 // 77.3% using every mode (2v2 games say a lot about a driver, and dropping them leaves too little data on most).
-// Casual (friendly) games don't count anywhere in the score (asked for Dec 21): ALLM, which every match model uses,
-// is ranked, event and community games only. ALLM_ALL keeps casual games for display (Compare's shared matches,
-// the when-it's-played heatmap).
+// Casual (friendly) games count only when they look like a real match (Dec 21, asked for): a full 2v2 or 3v3,
+// both alliances scoring within 0.5–2× the typical ranked score per robot for that size, and every player on both
+// sides known from at least 5 ranked/event games, so who they played is measured, not guessed. Those count at 0.75×
+// (kindW); every model also adjusts for the opponents and partners in each game. Other casual games (1v1s, uneven
+// lobbies, blowouts, unknown players) count nowhere. ALLM_ALL keeps every game for display (Compare's shared
+// matches, the when-it's-played heatmap).
 let ALLM_ALL = [], ALLM = []; const ONLY3 = false;
-const setALLM = () => { ALLM_ALL = buildALLM(); ALLM = ALLM_ALL.filter((m) => m.kind !== "casual" && (!ONLY3 || (m.red.length === 3 && m.blue.length === 3))); };
+// A profile match that's a full 2v2 or 3v3 casual game (its score already passed the junk filter in prepRecent).
+const realCas = (m) => !m.ranked && !m.event && m.foes.length >= 2 && m.foes.length <= 3 && m.mates.length + 1 === m.foes.length;
+const kindW = (m, ev = 2) => (m.kind === "event" || m.kind === "comm" ? ev : m.kind === "casual" ? 0.75 : 1);
+const setALLM = () => {
+  ALLM_ALL = buildALLM();
+  const known = new Map(), per = { 2: [], 3: [] };
+  for (const m of ALLM_ALL) if (m.kind !== "casual") { for (const n of [...m.red, ...m.blue]) known.set(n, (known.get(n) || 0) + 1); if (m.kind === "ranked" && m.red.length === m.blue.length && per[m.red.length]) per[m.red.length].push(m.rs / m.red.length, m.bs / m.blue.length); }
+  const md = {}; for (const k in per) { const v = per[k].sort((a, b) => a - b); md[k] = v[v.length >> 1] || 1; }
+  const okCas = (m) => { const k = m.red.length; if (k !== m.blue.length || !md[k]) return false; const ok = (x) => x / k >= 0.5 * md[k] && x / k <= 2 * md[k]; return ok(m.rs) && ok(m.bs) && [...m.red, ...m.blue].every((n) => (known.get(n) || 0) >= 5); };
+  ALLM = ALLM_ALL.filter((m) => (m.kind !== "casual" || okCas(m)) && (!ONLY3 || (m.red.length === 3 && m.blue.length === 3)));
+};
 if (FULL) setALLM();
 // Each driver's own bad games: a match where they did far worse than they normally do is left out of THEIR numbers
 // (match rating, adjusted scoring, Elo). "Far worse" = how they did vs what the model expected falls below their own
@@ -575,7 +588,7 @@ if (FULL) setALLM();
 // the match, and a low game that's normal for that driver isn't an outlier, so it stays.
 const fitPM = (skip) => {
   // Ridge regression on each match's margin per robot; each match weighted by its date, 1v1s 0.2×, event games 2×.
-  const rows = ALLM.map((m) => [m.red, m.blue, (m.rs - m.bs) / ((m.red.length + m.blue.length) / 2), rw(m.t) * (Math.max(m.red.length, m.blue.length) === 1 ? 0.2 : 1) * (m.kind === "event" || m.kind === "comm" ? 2 : 1)]);
+  const rows = ALLM.map((m) => [m.red, m.blue, (m.rs - m.bs) / ((m.red.length + m.blue.length) / 2), rw(m.t) * (Math.max(m.red.length, m.blue.length) === 1 ? 0.2 : 1) * kindW(m)]);
   const x = new Map(), byP = new Map(), cnt = new Map(), wsum = new Map();
   rows.forEach((r, i) => { r[0].forEach((p) => { if (!byP.has(p)) byP.set(p, []); byP.get(p).push([i, 1 / r[0].length]); }); r[1].forEach((p) => { if (!byP.has(p)) byP.set(p, []); byP.get(p).push([i, -1 / r[1].length]); }); });
   byP.forEach((ri, p) => { x.set(p, 0); cnt.set(p, ri.filter(([i]) => !skip?.get(i)?.has(p)).length); wsum.set(p, ri.reduce((s, [i]) => s + (skip?.get(i)?.has(p) ? 0 : rows[i][3]), 0)); });
@@ -621,7 +634,7 @@ const ELO = BOOT ? { R: new Map(), N: new Map() } : (() => {
       const ra = mean(m.red.map(g)), rb = mean(m.blue.map(g));
       const per = (m.rs - m.bs) / ((m.red.length + m.blue.length) / 2);
       const out = 0.5 * (m.rs > m.bs ? 1 : 0) + 0.5 * (0.5 + 0.5 * Math.tanh(per / 60));
-      const d = 24 * (out - 1 / (1 + 10 ** ((rb - ra) / 400))) * (Math.max(m.red.length, m.blue.length) === 1 ? 0.25 : 1) * (m.kind === "event" || m.kind === "comm" ? 1.5 : 1);
+      const d = 24 * (out - 1 / (1 + 10 ** ((rb - ra) / 400))) * (Math.max(m.red.length, m.blue.length) === 1 ? 0.25 : 1) * kindW(m, 1.5);
       for (const [ns, sg] of [[m.red, 1], [m.blue, -1]]) for (const n of ns) { if (sk?.has(n)) continue; const k = N.get(n) || 0; R.set(n, g(n) + sg * d * (1 + (prev ? 0.5 : 2) / (1 + k / 5))); N.set(n, k + 1); }
     }
     prev = R;
@@ -649,8 +662,8 @@ const SCO = BOOT ? { mu: 0, off: new Map(), def: new Map(), rob: new Map(), n: n
   const rows = [];
   ALLM.forEach((m, mi) => {
     const rb = LINEUP(m), sk = OUTL.get(mi);
-    const w = rw(m.t) * (Math.max(m.red.length, m.blue.length) === 1 ? 0.2 : 1) * (m.kind === "event" || m.kind === "comm" ? 2 : 1);
-    for (const [mine, opp, y] of [[m.red, m.blue, m.rs], [m.blue, m.red, m.bs]]) rows.push({ sk, cas: m.kind === "casual", mine, opp, bots: mine.map((n) => rb.get(n)).filter((t) => t != null), y, w, c: mine.length / opp.length });
+    const w = rw(m.t) * (Math.max(m.red.length, m.blue.length) === 1 ? 0.2 : 1) * kindW(m);
+    for (const [mine, opp, y] of [[m.red, m.blue, m.rs], [m.blue, m.red, m.bs]]) rows.push({ sk, cas: false, mine, opp, bots: mine.map((n) => rb.get(n)).filter((t) => t != null), y, w, c: mine.length / opp.length });
   });
   const mu = rows.reduce((s, r) => s + r.w * (r.y / r.mine.length), 0) / rows.reduce((s, r) => s + r.w, 0);
   const off = new Map(), def = new Map(), rob = new Map(), pred = rows.map((r) => r.mine.length * mu);
@@ -658,7 +671,7 @@ const SCO = BOOT ? { mu: 0, off: new Map(), def: new Map(), rob: new Map(), n: n
   rows.forEach((r, i) => { r.mine.forEach((n) => push(byO, n, [i, 1, r.sk?.has(n)])); r.opp.forEach((n) => push(byD, n, [i, -r.c, r.cas])); r.bots.forEach((t) => push(byR, t, [i, 1])); });
   const bad = new Uint8Array(rows.length);
   const solve = (by, x, lam) => { for (const [k, ri] of by) { const xk = x.get(k) || 0; let num = 0, den = lam; for (const [i, c, s] of ri) { if (s || (by === byD && bad[i])) continue; const w = rows[i].w; num += w * c * (rows[i].y - (pred[i] - c * xk)); den += w * c * c; } const nx = num / den, d = nx - xk; if (d) { for (const [i, c] of ri) pred[i] += c * d; x.set(k, nx); } } };
-  // Defense leaves out (Dec 21, asked for): casual games; games where a side scored far off what the model expects
+  // Defense leaves out (Dec 21, asked for): casual games other than the real ones ALLM keeps; games where a side scored far off what the model expects
   // (3 robust SDs either way: AFK, disconnects, someone not trying, so "held them way under" isn't defense); and
   // lopsided matchups, where one alliance was expected to score 1.4x the other (a stacked alliance against new
   // players). Opponents' scoring, robots and partners are already in the expected score. Found halfway through the
@@ -699,7 +712,7 @@ const buildROBM = (only) => {
     // Their games on it at the time of this match: lifetime games × the share of their tracked games on it that came
     // before this one (so a robot's early games count as early, even for people who've played it a lot since).
     const lr = (ns) => ns.map((n) => { const t = rb.get(n), st = D.profiles[n]?.rb; if (t == null || !st?.length) return -1; const life = st.find((x) => x[0] === t)?.[1] || 0, ts = trackedOn(n, t); if (!ts.length) return LBK(life); let k = 0; while (k < ts.length && ts[k] < m.t - 1000) k++; return LBK(Math.round((life * (k + 0.5)) / ts.length)); }).filter((b) => b >= 0);
-    rows.push({ red: m.red, blue: m.blue, rbots: m.red.map((n) => (!only || only.has(n) ? rb.get(n) : null)).filter((t) => t != null), bbots: m.blue.map((n) => (!only || only.has(n) ? rb.get(n) : null)).filter((t) => t != null), rl: lr(m.red), bl: lr(m.blue), y: (m.rs - m.bs) / 3, w: rw(m.t) * (m.kind === "event" || m.kind === "comm" ? 2 : 1) });
+    rows.push({ red: m.red, blue: m.blue, rbots: m.red.map((n) => (!only || only.has(n) ? rb.get(n) : null)).filter((t) => t != null), bbots: m.blue.map((n) => (!only || only.has(n) ? rb.get(n) : null)).filter((t) => t != null), rl: lr(m.red), bl: lr(m.blue), y: (m.rs - m.bs) / 3, w: rw(m.t) * kindW(m) });
   }
   const drv = new Map(), rob = new Map(), pred = rows.map(() => 0), byD = new Map(), byR = new Map(), push = (mp, k, v) => (mp.get(k) || mp.set(k, []).get(k)).push(v);
   const byL = new Map(), lrn = new Map();
@@ -748,7 +761,7 @@ function build(n) {
   for (const m of H.quals) { const w = 1.5 * rw(m.q.at || m.h.date); if (m.res !== "T") { wN += w; if (m.res === "W") wW += w; } }
   for (const m of H.playoffs) { const w = 1.5 * rw(m.h.date); if (m.res !== "T") { wN += w; if (m.res === "W") wW += w; } }
   for (const m of H.cGames) { const w = rw(m.h.date); if (m.res !== "T") { wN += w; if (m.res === "W") wW += w; } }
-  for (const m of p.recent || []) { if (m.event || !m.ranked || !m.foes.length || m.s === m.a) continue; const w = rw(m.at) * (m.mates.length === 0 && m.foes.length === 1 ? 0.4 : 1); wN += w; if (m.s > m.a) wW += w; }
+  for (const m of p.recent || []) { if (m.event || !(m.ranked || realCas(m)) || !m.foes.length || m.s === m.a) continue; const w = rw(m.at) * (m.mates.length === 0 && m.foes.length === 1 ? 0.4 : 1); wN += w; if (m.s > m.a) wW += w; }
   const rk = st.ranked[0] ? st.ranked : ["1v1", "2v2", "3v3"].reduce((a, k) => { const m = p.ranked?.[k]; return m ? [a[0] + (m.games || 0), a[1] + (m.wins || 0), a[2] + (m.losses || 0), 0] : a; }, [0, 0, 0, 0]);
   const winRate = wW / wN;
   // Event results: qual rank + playoff depth per official event, community placings at a third of the weight
@@ -773,7 +786,7 @@ function build(n) {
   // Form: latest matches (newest weighted most) + 3v3 rating trend
   const elo = (r3?.placed ? r3 : null)?.elo || [];
   const trend = elo.length > 8 ? elo[elo.length - 1][1] - elo[Math.max(0, elo.length - 21)][1] : null;
-  const rec = (p.recent || []).filter((m) => m.ranked || m.event).sort((a, b) => b.at - a.at);
+  const rec = (p.recent || []).filter((m) => m.ranked || m.event || realCas(m)).sort((a, b) => b.at - a.at);
   let fW = 2, fN = 4; rec.forEach((m, i) => { if (m.s === m.a) return; const w = 1 - i * 0.025; fN += w; if (m.s > m.a) fW += w; });
   const form = rec.length || trend != null ? fW / fN + (trend != null ? 0.1 * Math.tanh(trend / 150) : 0) : null;
   // Experience: matches played, hours, events entered (official count double)
@@ -895,7 +908,7 @@ let RM = []; const buildRM = () => {
   const out = [], d1 = new Map();
   for (const [owner, p] of Object.entries(D.profiles)) { const ms = p.recent.filter((m) => m.foes.length === 1 && !m.mates.length); if (ms.length) d1.set(owner, mean(ms.map((m) => m.s))); }
   for (const [owner, p] of Object.entries(D.profiles)) for (const m of p.recent) {
-    if (m.team == null || (m.foes.length && !m.ranked && !m.event)) continue; // casual games don't count
+    if (m.team == null || (m.foes.length && !m.ranked && !m.event && !realCas(m))) continue; // only real 2v2/3v3 casual games
     const mine = [owner, ...m.mates];
     const rec = { owner, team: m.team, at: m.at, s: m.s, a: m.a, mates: m.mates, foes: m.foes, event: m.event, ranked: m.ranked, solo: !m.foes.length };
     if (!rec.solo) {
@@ -2557,7 +2570,7 @@ function openDriver(n) {
     ${p.recent?.length ? `<div class="sub">Latest ${p.recent.length} REBUILT matches on frsim <span class="c">${p.recent.filter((m) => m.s > m.a).length}-${p.recent.filter((m) => m.s < m.a).length}</span></div><table class="mini"><thead><tr><th>When</th><th>Type</th><th></th><th>Robot</th><th>With</th><th>Against</th><th class="num">Score</th><th></th></tr></thead><tbody>${p.recent.map((m) => { const r = m.s > m.a ? "W" : m.s < m.a ? "L" : "T"; return `<tr><td class="mute">${new Date(m.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</td><td>${m.ranked ? "Ranked" : m.event ? "Event" : "Casual"} ${m.mates.length + 1}v${m.foes.length}</td><td><span class="wl ${r}">${r}</span></td><td class="mono">${m.team}</td><td>${m.mates.map(nameLink).join(", ") || '<span class="dim">solo</span>'}</td><td>${m.foes.map(nameLink).join(", ")}</td><td class="num mono">${m.s}<span class="dim">–${m.a}</span></td><td>${rpLink(m.replay || replayOf(m.at, m.s, m.a))}</td></tr>`; }).join("")}</tbody></table>` : ""}
     <div class="sub">Every REBUILT match <span class="c">${fmt(f.games)} games · ${fmt(f.hours)} hours played</span></div>
     <table class="mini"><thead><tr><th>Type</th><th class="num">Games</th><th class="num">W-L</th><th class="num">Win %</th><th>In the score</th></tr></thead><tbody>
-    ${[["Official event quals", f.recordQ, "1.5×, recent weighted up"], ["Official playoffs", f.recordP, "1.5×, recent weighted up"], ["Community events", f.recordC, "1×"], ["Ranked ladder", [f.p.st?.ranked?.[1] ?? f.recordR[0], f.p.st?.ranked?.[2] ?? f.recordR[1]], "every match counts; ladder rank not scored (season reset)"], ["Casual multiplayer", [f.p.st?.multi?.[1] || 0, f.p.st?.multi?.[2] || 0], "not counted (friendly games)"], ["Solo", [f.p.st?.solo?.[1] || 0, f.p.st?.solo?.[2] || 0], "experience only"]].map(([l, r, w]) => `<tr><td>${l}</td><td class="num mono">${fmt(r[0] + r[1])}</td><td class="num mono">${fmt(r[0])}-${fmt(r[1])}</td><td class="num mono">${r[0] + r[1] ? pct(r[0] / (r[0] + r[1])) : "—"}</td><td class="dim">${w}</td></tr>`).join("")}
+    ${[["Official event quals", f.recordQ, "1.5×, recent weighted up"], ["Official playoffs", f.recordP, "1.5×, recent weighted up"], ["Community events", f.recordC, "1×"], ["Ranked ladder", [f.p.st?.ranked?.[1] ?? f.recordR[0], f.p.st?.ranked?.[2] ?? f.recordR[1]], "every match counts; ladder rank not scored (season reset)"], ["Casual multiplayer", [f.p.st?.multi?.[1] || 0, f.p.st?.multi?.[2] || 0], "real 2v2/3v3 games vs known players only, 0.75×"], ["Solo", [f.p.st?.solo?.[1] || 0, f.p.st?.solo?.[2] || 0], "experience only"]].map(([l, r, w]) => `<tr><td>${l}</td><td class="num mono">${fmt(r[0] + r[1])}</td><td class="num mono">${fmt(r[0])}-${fmt(r[1])}</td><td class="num mono">${r[0] + r[1] ? pct(r[0] / (r[0] + r[1])) : "—"}</td><td class="dim">${w}</td></tr>`).join("")}
     </tbody></table>
     ${H.cEvents.length ? (SHOWC ? `<div class="sub">Community events <span class="c">${H.cEvents.length} events · games ${f.recordC[0]}-${f.recordC[1]}</span></div><table class="mini"><thead><tr><th>Event</th><th>Team</th><th class="num">Finish</th><th class="num">Games</th></tr></thead><tbody>${H.cEvents.map((e) => { const g = H.cGames.filter((x) => x.h === e.h); return `<tr><td>${esc(cleanName(e.h.parent))} <span class="dim">${e.h.date ? dateStr(e.h.date) : ""}</span></td><td class="mute">${esc(e.team)}</td><td class="num mono">${e.place ? (e.place === 1 ? "<b style='color:var(--gold)'>Won</b>" : ordinal(e.place)) : "—"}<span class="dim">/${e.of}</span></td><td class="num mono">${g.filter((x) => x.res === "W").length}-${g.filter((x) => x.res === "L").length}</td></tr>`; }).join("")}</tbody></table>`
       : `<p class="note" style="margin-top:12px">Also played ${H.cEvents.length} community event${H.cEvents.length > 1 ? "s" : ""} (games ${f.recordC[0]}-${f.recordC[1]}), counted in the score. Turn on "Show community events" in the Events tab to list them.</p>`) : ""}
