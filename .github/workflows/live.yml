@@ -15,6 +15,10 @@ on:
         description: "Full pull (every driver), not just live events"
         type: boolean
         default: false
+      fresh:
+        description: "With a full pull: re-download every profile, even ones pulled in the last 3 days"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,7 +53,7 @@ jobs:
       - name: Pull data
         run: |
           if [ "${{ github.event.schedule }}" = "17 9 * * *" ] || [ "${{ inputs.full }}" = "true" ]; then
-            node fetch.mjs
+            node fetch.mjs ${{ inputs.fresh == true && '--fresh' || '' }}
           else
             node fetch.mjs --live
           fi

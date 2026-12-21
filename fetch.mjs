@@ -295,7 +295,9 @@ const profiles = {}, robotNames = {};
 // data.js keeps the newest 150 matches for every driver. (It used to keep only 60 for drivers outside live events, so a
 // driver's score jumped when an event they were in ended and 90 of their games dropped out. Same cap for everyone
 // costs only ~10% more data.)
-const outNames = new Set([...seen].map(current));
+// Every driver we have a profile for, not just the ones this crawl reached: a full pull stops at MAX names, and used
+// to drop ~500 drivers until the next live run put them back.
+const outNames = new Set([...seen, ...Object.keys(profCache)].map(current));
 for (const n of outNames) {
   const c = profCache[n];
   if (!c || c.missing || c.alias || (c.name && c.name !== n)) continue;
