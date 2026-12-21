@@ -6,15 +6,17 @@
 import fs from "fs";
 import vm from "vm";
 import crypto from "crypto";
+import { holdout } from "./holdout.mjs";
 const out = process.argv[2] || ".";
 const html = fs.readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const code = html.slice(html.indexOf('"use strict";'), html.indexOf("/* ───────────────── 4. Event context"));
 const v = crypto.createHash("sha1").update(code).digest("hex").slice(0, 12);
 const raw = fs.readFileSync(new URL("./data.js", import.meta.url), "utf8");
 const json = raw.slice(raw.indexOf("=") + 1, raw.lastIndexOf(";"));
-const ctx = { window: { SCOUT_DATA: JSON.parse(json) }, localStorage: { getItem: () => null, setItem() {} }, document: { querySelector: () => null }, performance: { mark() {} }, console, Math, Date, JSON, Set, Map, Object, Array, Number, String, Float64Array, isNaN, Infinity };
-vm.createContext(ctx);
 const t0 = Date.now();
+let HO = null; try { HO = holdout(code, json); } catch (e) { console.error("holdout test skipped:", e.message); }
+const ctx = { window: { SCOUT_DATA: { ...JSON.parse(json), holdout: HO } }, localStorage: { getItem: () => null, setItem() {} }, document: { querySelector: () => null }, performance: { mark() {} }, console, Math, Date, JSON, Set, Map, Object, Array, Number, String, Float64Array, isNaN, Infinity };
+vm.createContext(ctx);
 vm.runInContext(code + "\n;globalThis.__o = { ALL, SC, XM, JUNK, ROBOT_NAMES, ROBOTS, ALLM_ALL, NOW, DAY, OFFICIAL_H };", ctx);
 const o = ctx.__o;
 const rnd = (x, p = 4) => (typeof x === "number" && !Number.isInteger(x) ? +x.toPrecision(p) : x);
@@ -42,7 +44,7 @@ const ROBOTS = o.ROBOTS.map((r) => ({ team: r.team, use7: rnd(r.use7), trend: rn
 let rw_ = 0, rl_ = 0, rn_ = 0;
 for (const h of o.OFFICIAL_H) for (const q of h.quals) if (q.score && q.rp && q.score[0] !== q.score[1]) { const a = q.score[0] > q.score[1]; rw_ += a ? q.rp[0] : q.rp[1]; rl_ += a ? q.rp[1] : q.rp[0]; rn_++; }
 const RPAVG = rn_ ? { w: rw_ / rn_, l: rl_ / rn_ } : { w: 4, l: 1 };
-const D = JSON.parse(json);
+const D = { ...JSON.parse(json), holdout: HO };
 D.history = []; // event history comes with data.js
 const keep = ["was"]; // old names, for name lookups; the rest of each profile comes with data.js
 D.profiles = Object.fromEntries(Object.entries(D.profiles).map(([n, p]) => [n, Object.fromEntries(keep.filter((k) => p[k] !== undefined).map((k) => [k, p[k]]))]));
