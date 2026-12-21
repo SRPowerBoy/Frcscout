@@ -563,8 +563,11 @@ function buildALLM() {
 }
 // 3v3-only switch for the match models. Off: backtested on later matches, 3v3-only called 73.6% of 3v3 winners vs
 // 77.3% using every mode (2v2 games say a lot about a driver, and dropping them leaves too little data on most).
+// Casual (friendly) games don't count anywhere in the score (asked for Dec 21): ALLM, which every match model uses,
+// is ranked, event and community games only. ALLM_ALL keeps casual games for display (Compare's shared matches,
+// the when-it's-played heatmap).
 let ALLM_ALL = [], ALLM = []; const ONLY3 = false;
-const setALLM = () => { ALLM_ALL = buildALLM(); ALLM = ONLY3 ? ALLM_ALL.filter((m) => m.red.length === 3 && m.blue.length === 3) : ALLM_ALL; };
+const setALLM = () => { ALLM_ALL = buildALLM(); ALLM = ALLM_ALL.filter((m) => m.kind !== "casual" && (!ONLY3 || (m.red.length === 3 && m.blue.length === 3))); };
 if (FULL) setALLM();
 // Each driver's own bad games: a match where they did far worse than they normally do is left out of THEIR numbers
 // (match rating, adjusted scoring, Elo). "Far worse" = how they did vs what the model expected falls below their own
@@ -745,7 +748,7 @@ function build(n) {
   for (const m of H.quals) { const w = 1.5 * rw(m.q.at || m.h.date); if (m.res !== "T") { wN += w; if (m.res === "W") wW += w; } }
   for (const m of H.playoffs) { const w = 1.5 * rw(m.h.date); if (m.res !== "T") { wN += w; if (m.res === "W") wW += w; } }
   for (const m of H.cGames) { const w = rw(m.h.date); if (m.res !== "T") { wN += w; if (m.res === "W") wW += w; } }
-  for (const m of p.recent || []) { if (m.event || !m.foes.length || m.s === m.a) continue; const w = rw(m.at) * (m.mates.length === 0 && m.foes.length === 1 ? 0.4 : 1); wN += w; if (m.s > m.a) wW += w; }
+  for (const m of p.recent || []) { if (m.event || !m.ranked || !m.foes.length || m.s === m.a) continue; const w = rw(m.at) * (m.mates.length === 0 && m.foes.length === 1 ? 0.4 : 1); wN += w; if (m.s > m.a) wW += w; }
   const rk = st.ranked[0] ? st.ranked : ["1v1", "2v2", "3v3"].reduce((a, k) => { const m = p.ranked?.[k]; return m ? [a[0] + (m.games || 0), a[1] + (m.wins || 0), a[2] + (m.losses || 0), 0] : a; }, [0, 0, 0, 0]);
   const winRate = wW / wN;
   // Event results: qual rank + playoff depth per official event, community placings at a third of the weight
@@ -770,12 +773,12 @@ function build(n) {
   // Form: latest matches (newest weighted most) + 3v3 rating trend
   const elo = (r3?.placed ? r3 : null)?.elo || [];
   const trend = elo.length > 8 ? elo[elo.length - 1][1] - elo[Math.max(0, elo.length - 21)][1] : null;
-  const rec = [...(p.recent || [])].sort((a, b) => b.at - a.at);
+  const rec = (p.recent || []).filter((m) => m.ranked || m.event).sort((a, b) => b.at - a.at);
   let fW = 2, fN = 4; rec.forEach((m, i) => { if (m.s === m.a) return; const w = 1 - i * 0.025; fN += w; if (m.s > m.a) fW += w; });
   const form = rec.length || trend != null ? fW / fN + (trend != null ? 0.1 * Math.tanh(trend / 150) : 0) : null;
   // Experience: matches played, hours, events entered (official count double)
   const evTotal = p.events?.events || H.events.length + H.cEvents.length, evOff = p.events?.official ?? H.events.length;
-  const games = st.games || rk[0] + st.multi[0] + st.solo[0];
+  const games = Math.max(0, (st.games || rk[0] + st.multi[0] + st.solo[0]) - (st.multi?.[0] || 0)); // casual games left out
   const exp = 0.4 * Math.log1p(games) + 0.25 * Math.log1p(st.hours || 0) + 0.35 * Math.log1p(2 * evOff + evTotal);
   const o = PM[n], op = MR[n];
   const seen = Math.max(p.lastOnline || 0, rec[0]?.at || 0);
@@ -892,7 +895,7 @@ let RM = []; const buildRM = () => {
   const out = [], d1 = new Map();
   for (const [owner, p] of Object.entries(D.profiles)) { const ms = p.recent.filter((m) => m.foes.length === 1 && !m.mates.length); if (ms.length) d1.set(owner, mean(ms.map((m) => m.s))); }
   for (const [owner, p] of Object.entries(D.profiles)) for (const m of p.recent) {
-    if (m.team == null) continue;
+    if (m.team == null || (m.foes.length && !m.ranked && !m.event)) continue; // casual games don't count
     const mine = [owner, ...m.mates];
     const rec = { owner, team: m.team, at: m.at, s: m.s, a: m.a, mates: m.mates, foes: m.foes, event: m.event, ranked: m.ranked, solo: !m.foes.length };
     if (!rec.solo) {
@@ -1750,7 +1753,7 @@ const botsFor = (mt) => { const out = new Map(); for (const x of BOTS_BY_PLAYERS
 const kindLabel = { event: "Event", comm: "Community event", ranked: "Ranked", casual: "Casual" };
 function sharedMatches(names) {
   const set = new Set(names);
-  return ALLM.filter((m) => { let c = 0; for (const n of m.red) if (set.has(n)) c++; for (const n of m.blue) if (set.has(n)) c++; return c >= 2; }).sort((a, b) => b.t - a.t);
+  return ALLM_ALL.filter((m) => { let c = 0; for (const n of m.red) if (set.has(n)) c++; for (const n of m.blue) if (set.has(n)) c++; return c >= 2; }).sort((a, b) => b.t - a.t);
 }
 function pairStats(a, b, ms) {
   const s = { vs: { aw: 0, bw: 0, t: 0, aPts: 0, bPts: 0, n: 0 }, tog: { w: 0, l: 0, t: 0, pts: 0, n: 0 } };
@@ -2554,7 +2557,7 @@ function openDriver(n) {
     ${p.recent?.length ? `<div class="sub">Latest ${p.recent.length} REBUILT matches on frsim <span class="c">${p.recent.filter((m) => m.s > m.a).length}-${p.recent.filter((m) => m.s < m.a).length}</span></div><table class="mini"><thead><tr><th>When</th><th>Type</th><th></th><th>Robot</th><th>With</th><th>Against</th><th class="num">Score</th><th></th></tr></thead><tbody>${p.recent.map((m) => { const r = m.s > m.a ? "W" : m.s < m.a ? "L" : "T"; return `<tr><td class="mute">${new Date(m.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</td><td>${m.ranked ? "Ranked" : m.event ? "Event" : "Casual"} ${m.mates.length + 1}v${m.foes.length}</td><td><span class="wl ${r}">${r}</span></td><td class="mono">${m.team}</td><td>${m.mates.map(nameLink).join(", ") || '<span class="dim">solo</span>'}</td><td>${m.foes.map(nameLink).join(", ")}</td><td class="num mono">${m.s}<span class="dim">–${m.a}</span></td><td>${rpLink(m.replay || replayOf(m.at, m.s, m.a))}</td></tr>`; }).join("")}</tbody></table>` : ""}
     <div class="sub">Every REBUILT match <span class="c">${fmt(f.games)} games · ${fmt(f.hours)} hours played</span></div>
     <table class="mini"><thead><tr><th>Type</th><th class="num">Games</th><th class="num">W-L</th><th class="num">Win %</th><th>In the score</th></tr></thead><tbody>
-    ${[["Official event quals", f.recordQ, "1.5×, recent weighted up"], ["Official playoffs", f.recordP, "1.5×, recent weighted up"], ["Community events", f.recordC, "1×"], ["Ranked ladder", [f.p.st?.ranked?.[1] ?? f.recordR[0], f.p.st?.ranked?.[2] ?? f.recordR[1]], "every match counts; ladder rank not scored (season reset)"], ["Casual multiplayer", [f.p.st?.multi?.[1] || 0, f.p.st?.multi?.[2] || 0], "every match counts (junk games left out)"], ["Solo", [f.p.st?.solo?.[1] || 0, f.p.st?.solo?.[2] || 0], "experience only"]].map(([l, r, w]) => `<tr><td>${l}</td><td class="num mono">${fmt(r[0] + r[1])}</td><td class="num mono">${fmt(r[0])}-${fmt(r[1])}</td><td class="num mono">${r[0] + r[1] ? pct(r[0] / (r[0] + r[1])) : "—"}</td><td class="dim">${w}</td></tr>`).join("")}
+    ${[["Official event quals", f.recordQ, "1.5×, recent weighted up"], ["Official playoffs", f.recordP, "1.5×, recent weighted up"], ["Community events", f.recordC, "1×"], ["Ranked ladder", [f.p.st?.ranked?.[1] ?? f.recordR[0], f.p.st?.ranked?.[2] ?? f.recordR[1]], "every match counts; ladder rank not scored (season reset)"], ["Casual multiplayer", [f.p.st?.multi?.[1] || 0, f.p.st?.multi?.[2] || 0], "not counted (friendly games)"], ["Solo", [f.p.st?.solo?.[1] || 0, f.p.st?.solo?.[2] || 0], "experience only"]].map(([l, r, w]) => `<tr><td>${l}</td><td class="num mono">${fmt(r[0] + r[1])}</td><td class="num mono">${fmt(r[0])}-${fmt(r[1])}</td><td class="num mono">${r[0] + r[1] ? pct(r[0] / (r[0] + r[1])) : "—"}</td><td class="dim">${w}</td></tr>`).join("")}
     </tbody></table>
     ${H.cEvents.length ? (SHOWC ? `<div class="sub">Community events <span class="c">${H.cEvents.length} events · games ${f.recordC[0]}-${f.recordC[1]}</span></div><table class="mini"><thead><tr><th>Event</th><th>Team</th><th class="num">Finish</th><th class="num">Games</th></tr></thead><tbody>${H.cEvents.map((e) => { const g = H.cGames.filter((x) => x.h === e.h); return `<tr><td>${esc(cleanName(e.h.parent))} <span class="dim">${e.h.date ? dateStr(e.h.date) : ""}</span></td><td class="mute">${esc(e.team)}</td><td class="num mono">${e.place ? (e.place === 1 ? "<b style='color:var(--gold)'>Won</b>" : ordinal(e.place)) : "—"}<span class="dim">/${e.of}</span></td><td class="num mono">${g.filter((x) => x.res === "W").length}-${g.filter((x) => x.res === "L").length}</td></tr>`; }).join("")}</tbody></table>`
       : `<p class="note" style="margin-top:12px">Also played ${H.cEvents.length} community event${H.cEvents.length > 1 ? "s" : ""} (games ${f.recordC[0]}-${f.recordC[1]}), counted in the score. Turn on "Show community events" in the Events tab to list them.</p>`) : ""}
