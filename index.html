@@ -702,7 +702,10 @@ const SCO = BOOT ? { mu: 0, off: new Map(), def: new Map(), rob: new Map(), n: n
 const LBANDS = [[0, 10, "under 10"], [10, 30, "10–29"], [30, 75, "30–74"], [75, 150, "75–149"]];
 const LBK = (g) => { const i = LBANDS.findIndex(([lo, hi]) => g >= lo && g < hi); return i < 0 ? 4 : i; };
 const TRK = new Map(), trackedOn = (n, t) => { const k = n + "|" + t; if (!TRK.has(k)) TRK.set(k, (D.profiles[n]?.recent || []).map((r) => (Array.isArray(r) ? [r[0], r[1]] : [r.at, r.team])).filter((r) => r[1] === t).map((r) => r[0]).sort((x, y) => x - y)); return TRK.get(k); };
-const buildROBM = (only) => {
+// only + prior (robot tiers): robot terms just for games driven by drivers in `only`; every other robot in the match
+// counts at its all-drivers value (fixed), and each tier robot is pulled toward its all-drivers value, not toward an
+// average robot, so a robot the top drivers barely touched stays where the full data puts it.
+const buildROBM = (only, prior) => {
   const rows = [];
   for (const m of ALLM) {
     if (m.red.length !== 3 || m.blue.length !== 3 || m.rs === m.bs) continue;
@@ -712,17 +715,24 @@ const buildROBM = (only) => {
     // Their games on it at the time of this match: lifetime games × the share of their tracked games on it that came
     // before this one (so a robot's early games count as early, even for people who've played it a lot since).
     const lr = (ns) => ns.map((n) => { const t = rb.get(n), st = D.profiles[n]?.rb; if (t == null || !st?.length) return -1; const life = st.find((x) => x[0] === t)?.[1] || 0, ts = trackedOn(n, t); if (!ts.length) return LBK(life); let k = 0; while (k < ts.length && ts[k] < m.t - 1000) k++; return LBK(Math.round((life * (k + 0.5)) / ts.length)); }).filter((b) => b >= 0);
-    rows.push({ red: m.red, blue: m.blue, rbots: m.red.map((n) => (!only || only.has(n) ? rb.get(n) : null)).filter((t) => t != null), bbots: m.blue.map((n) => (!only || only.has(n) ? rb.get(n) : null)).filter((t) => t != null), rl: lr(m.red), bl: lr(m.blue), y: (m.rs - m.bs) / 3, w: rw(m.t) * kindW(m) });
+    const fx = (ns) => (prior ? ns.reduce((a, n) => { const t = rb.get(n); return a + (t != null && !only.has(n) ? prior.get(t) || 0 : 0); }, 0) : 0);
+    rows.push({ red: m.red, blue: m.blue, rbots: m.red.map((n) => (!only || only.has(n) ? rb.get(n) : null)).filter((t) => t != null), bbots: m.blue.map((n) => (!only || only.has(n) ? rb.get(n) : null)).filter((t) => t != null), rl: lr(m.red), bl: lr(m.blue), y: (m.rs - m.bs) / 3, fixed: (fx(m.red) - fx(m.blue)) / 3, w: rw(m.t) * kindW(m) });
   }
-  const drv = new Map(), rob = new Map(), pred = rows.map(() => 0), byD = new Map(), byR = new Map(), push = (mp, k, v) => (mp.get(k) || mp.set(k, []).get(k)).push(v);
+  const drv = new Map(), rob = new Map(), pred = rows.map((r) => r.fixed), byD = new Map(), byR = new Map(), push = (mp, k, v) => (mp.get(k) || mp.set(k, []).get(k)).push(v);
   const byL = new Map(), lrn = new Map();
   rows.forEach((r, i) => { r.red.forEach((n) => push(byD, n, [i, 1 / 3])); r.blue.forEach((n) => push(byD, n, [i, -1 / 3])); r.rbots.forEach((t) => push(byR, t, [i, 1 / 3])); r.bbots.forEach((t) => push(byR, t, [i, -1 / 3])); r.rl.forEach((b) => b < 4 && push(byL, b, [i, 1 / 3])); r.bl.forEach((b) => b < 4 && push(byL, b, [i, -1 / 3])); });
-  const solve = (by, x, lam) => { for (const [k, ri] of by) { const xk = x.get(k) || 0; let num = 0, den = lam; for (const [i, c] of ri) { const w = rows[i].w; num += w * c * (rows[i].y - (pred[i] - c * xk)); den += w * c * c; } const nx = num / den, d = nx - xk; if (d) { for (const [i, c] of ri) pred[i] += c * d; x.set(k, nx); } } };
-  for (let it = 0; it < 30; it++) { solve(byD, drv, 2); solve(byR, rob, 6); solve(byL, lrn, 50); }
+  const solve = (by, x, lam, pri) => { for (const [k, ri] of by) { const xk = x.get(k) || 0; let num = pri ? lam * (pri.get(k) || 0) : 0, den = lam; for (const [i, c] of ri) { const w = rows[i].w; num += w * c * (rows[i].y - (pred[i] - c * xk)); den += w * c * c; } const nx = num / den, d = nx - xk; if (d) { for (const [i, c] of ri) pred[i] += c * d; x.set(k, nx); } } };
+  if (prior) {
+    // Tier fits keep every driver's skill and the learning curve at their all-drivers values and only refit robots,
+    // so how good the top drivers are can't leak into their robots' numbers.
+    ROBM.drv.forEach((v, k) => drv.set(k, v)); ROBM.lrn.forEach((v, b) => lrn.set(b, v));
+    for (const [by, x] of [[byD, drv], [byL, lrn]]) for (const [k, ri] of by) { const v = x.get(k) || 0; if (v) for (const [i, c] of ri) pred[i] += c * v; }
+    for (let it = 0; it < 30; it++) solve(byR, rob, 6, prior);
+  } else for (let it = 0; it < 30; it++) { solve(byD, drv, 2); solve(byR, rob, 6, prior); solve(byL, lrn, 50); }
   // centre robots on the play-weighted average robot
   const n = new Map(), wsum = new Map(); byR.forEach((ri, t) => { n.set(t, ri.length); wsum.set(t, ri.reduce((s, [i]) => s + rows[i].w, 0)); });
   const tw = [...wsum.values()].reduce((s, v) => s + v, 0) || 1, avg = [...rob].reduce((s, [t, v]) => s + v * wsum.get(t), 0) / tw;
-  rob.forEach((v, t) => rob.set(t, v - avg));
+  if (!prior) rob.forEach((v, t) => rob.set(t, v - avg)); // tier fits are already on the all-drivers scale
   const sigma = Math.sqrt(rows.reduce((s, r, i) => s + r.w * (r.y - pred[i]) ** 2, 0) / (rows.reduce((s, r) => s + r.w, 0) || 1));
   return { rob, n, wsum, drv, rows: rows.length, sigma, lrn: LBANDS.map((_, b) => lrn.get(b) || 0), lrnN: LBANDS.map((_, b) => (byL.get(b) || []).length) };
 };
@@ -2413,14 +2423,26 @@ const agoH = (t) => { const h = (NOW - t) / 3600e3; return h < 1 ? "just now" : 
 // it adds in elite hands. Built only when this view opens.
 let ROBTIER = localStorage.getItem("scout-robtier") || "all";
 const ROBTIERS = new Map(), TIERL = { all: "All drivers", t5: "Top 5%", t1: "Top 1%" };
+const T_SHIFT = {};
 function robotTiers() {
   if (ROBTIERS.size) return ROBTIERS;
   const top = (p) => new Set(ALL.slice(0, Math.max(10, Math.round(ALL.length * p))).map((f) => f.name)), known = new Set((ROBOTS || []).map((r) => r.team));
+  // One scale for every column (the all-drivers robot score: 60 + 15 × z, z shrunk by games). A tier column is that
+  // score plus how much better or worse the robot does in that tier's hands, so the columns compare directly.
+  const all = [...ROBM.rob].filter(([t]) => known.has(t)).map(([t, e]) => ({ t, e, n: ROBM.n.get(t) || 0 }));
+  const ok = all.filter((r) => r.n >= 20), m = mean(ok.map((r) => r.e)), sdv = sd(ok.map((r) => r.e)) || 1, zA = new Map();
+  all.forEach((r) => zA.set(r.t, ((r.e - m) / sdv) * (r.n / (r.n + 20))));
   for (const [k, only] of [["all", null], ["t5", top(0.05)], ["t1", top(0.01)]]) {
-    const M = only ? buildROBM(only) : ROBM;
-    const list = [...M.rob].filter(([t]) => known.has(t)).map(([t, e]) => ({ t, e, n: M.n.get(t) || 0 }));
-    const ok = list.filter((r) => r.n >= 20), m = mean(ok.map((r) => r.e)), sdv = sd(ok.map((r) => r.e)) || 1;
-    list.forEach((r) => (r.z = ((r.e - m) / sdv) * (r.n / (r.n + 20))));
+    const M = only ? buildROBM(only, ROBM.rob) : ROBM;
+    // Top drivers make every robot look a bit better than their all-drivers skill predicts (the very best are
+    // underrated a little by any shrunk skill estimate), so a tier fit has a common lift on top of each robot's real
+    // shift. A robot's estimate moves off its all-drivers value by f = data/(data + ridge), so the lift is f × S for
+    // one common S; S is found from every robot's shift and taken back out, leaving robots that do better or worse in
+    // those hands than the rest. A robot the group barely used (f ≈ 0) stays at its all-drivers score.
+    const f = (t) => { const w = (M.wsum.get(t) || 0) / 9; return w / (w + 6); };
+    let sw = 0, sf = 0; if (only) all.forEach((a) => { if (!M.rob.has(a.t)) return; const w = M.wsum.get(a.t) || 0; sw += w * (M.rob.get(a.t) - a.e); sf += w * f(a.t); });
+    const S = sf ? sw / sf : 0; T_SHIFT[k] = S;
+    const list = all.map((a) => { const n = only ? M.n.get(a.t) || 0 : a.n, e = only && M.rob.has(a.t) ? M.rob.get(a.t) - f(a.t) * S : a.e; return { t: a.t, e, n, z: zA.get(a.t) + (only ? (e - a.e) / sdv : 0) }; });
     list.sort((a, b) => b.z - a.z).forEach((r, i) => { r.rank = i + 1; r.score = Math.max(1, Math.min(99, Math.round(60 + 15 * r.z))); });
     ROBTIERS.set(k, { cut: only ? only.size : ALL.length, by: new Map(list.map((r) => [r.t, r])) });
   }
@@ -2434,7 +2456,7 @@ function robotTierCard() {
     <div class="tools" style="margin:6px 0 10px"><span class="mute">Sort by</span><div class="seg">${Object.entries(TIERL).map(([k, l]) => `<button data-robtier="${k}" class="${ROBTIER === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <table class="mini"><thead><tr><th>Robot</th>${Object.values(TIERL).map((l) => `<th class="num">${l}</th><th class="num">Games</th>`).join("")}</tr></thead><tbody>
     ${teams.map((t) => `<tr data-robopen="${t}" style="cursor:pointer"><td><b>${t}</b> <span class="mute rname">${esc(robotName(t))}</span></td>${["all", "t5", "t1"].map((k) => cell(k, t)).join("")}</tr>`).join("")}</tbody></table>
-    <p class="chartcap">Each column ranks robots by what they add to a 3v3 alliance beyond their drivers' skill (same model as the robot score, 60 = average robot), counting only games where a driver in that group was on the robot. ▲/▼ is the move from the all-drivers rank. A robot that climbs in the top columns rewards skill; one that drops is easier to get value from. "Games" is robot appearances by that group; with few, the number is pulled toward average.</p></div>`;
+    <p class="chartcap">Each column ranks robots by what they add to a 3v3 alliance beyond their drivers' skill (same model as the robot score, 60 = average robot), counting only games where a driver in that group was on the robot. All three columns are on the same scale: a top-tier score is the robot's all-drivers score plus how much better or worse it did in that group's hands, so a robot the top drivers rarely used stays near its all-drivers score instead of jumping around on a few games. ▲/▼ is the move from the all-drivers rank. A robot that climbs in the top columns rewards skill; one that drops is easier to get value from. "Games" is robot appearances by that group; with few, the number is pulled toward average.</p></div>`;
 }
 function vRobotRank() {
   // One list, best robot first, by robot score. Nothing here depends on the event, alliance or who you are.
