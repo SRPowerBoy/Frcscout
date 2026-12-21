@@ -557,7 +557,7 @@ function buildALLM() {
 let ALLM_ALL = [], ALLM = []; const ONLY3 = false;
 // A profile match that's a full 2v2 or 3v3 casual game (its score already passed the junk filter in prepRecent).
 const realCas = (m) => !m.ranked && !m.event && m.foes.length >= 2 && m.foes.length <= 3 && m.mates.length + 1 === m.foes.length;
-const kindW = (m, ev = 2) => (m.kind === "event" || m.kind === "comm" ? ev : m.kind === "casual" ? 0.75 : 1);
+const kindW = (m, ev = 1.5) => (m.kind === "event" || m.kind === "comm" ? ev : m.kind === "casual" ? 0.75 : 1);
 const setALLM = () => {
   ALLM_ALL = buildALLM();
   const known = new Map(), per = { 2: [], 3: [] };
@@ -861,7 +861,9 @@ let SC = BOOT ? BOOT.S.SC : null;
 // since a strong alliance can carry anyone), and frsim's per-driver event points ("own") count 5%. Win rate isn't
 // used. Backtest: 74.3% vs 74.65% for the old team-results mix, a small price for not rewarding carries.
 // Experience 15% -> 10% (Dec 21, asked for): it barely predicts anything on its own; the 5% went to match rating.
-const W = { exp: 0.10, rating: 0, opr: 0.30, sco: 0.25, elo: 0.15, results: 0.05, def: 0.10, own: 0.05, win: 0, form: 0 };
+// Tournament results 5% -> 2% and event games 2x -> 1.5x in the match models (Dec 21, asked for): how a tournament went
+// moved people too much. The 3% went to adjusted scoring. Held-out accuracy is unchanged (3v3 79.3%, 2v2 75.5%).
+const W = { exp: 0.10, rating: 0, opr: 0.30, sco: 0.28, elo: 0.15, results: 0.02, def: 0.10, own: 0.05, win: 0, form: 0 };
 if (!BOOT) (function score() {
   const vals = (k) => ALL.filter((f) => f[k] != null).map((f) => f[k]);
   const ownPrior = quant(vals("own"), 0.3), K = 8, ratPrior = quant(vals("rating"), 0.15), oprPrior = quant(vals("opr"), 0.3), resPrior = quant(vals("results"), 0.25), formPrior = quant(vals("form"), 0.4), scoPrior = quant(vals("sco"), 0.3), eloPrior = quant(vals("elo"), 0.3), defPrior = quant(vals("scoDef"), 0.3);
@@ -1218,13 +1220,13 @@ function meAnalysis(f) {
   const above = ALL.slice(Math.max(0, f.globalRank - 31), Math.max(1, f.globalRank - 10));
   const ptsPerComp = SC ? 49 / ((f.comp >= SC.cmed ? SC.cmax - SC.cmed : SC.cmed - SC.cmin) || 1) : 10;
   const gaps = Object.keys(W).filter((k) => W[k]).map((k) => { const tgt = quant(above.map((x) => x.m[k]), 0.5), gain = (W[k] * (tgt - f.m[k])) / SC.st[k].s * ptsPerComp; return { k, mine: f.m[k], tgt, gain }; }).filter((g) => g.gain > 0.3).sort((a, b) => b.gain - a.gain);
-  const showV = (k, v) => k === "sco" ? signed(Math.round(v)) + " pts" : k === "rating" || k === "elo" ? Math.round(v) : k === "own" ? fmt(v) + " pts" : k === "opr" ? signed(Math.round(v)) + " margin" : k === "exp" ? v.toFixed(2) : k === "results" ? pct(v) : pct(v);
-  const how = { sco: "Score more points per match for your level of partners, opponents and robot: practise scoring cycles on your best-fit robot, and score through defence.", rating: "Play ranked 3v3 and 2v2: they count most in your rating blend.", exp: "Play more games and enter more events (official events count double).", opr: "Win your matches by more: your margin per match drives this. Focus on scoring more in team games.", elo: "Win more games, especially events, which move Elo 1.5×.", results: "Place higher in quals and go deeper in playoffs at events.", own: "Score more of your own points in official events." };
+  const showV = (k, v) => k === "sco" || k === "def" ? signed(Math.round(v)) + " pts" : k === "rating" || k === "elo" ? Math.round(v) : k === "own" ? fmt(v) + " pts" : k === "opr" ? signed(Math.round(v)) + " margin" : k === "exp" ? v.toFixed(2) : k === "results" ? pct(v) : pct(v);
+  const how = { sco: "Score more points per match for your level of partners, opponents and robot: practise scoring cycles on your best-fit robot, and score through defence.", rating: "Play ranked 3v3 and 2v2: they count most in your rating blend.", exp: "Play more games and enter more events (official events count double).", opr: "Win your matches by more: your margin per match drives this. Focus on scoring more in team games.", elo: "Win more games, especially events, which move Elo 1.5×.", results: "Place higher in quals at events: qual rank counts most.", own: "Score more of your own points in official events.", def: "When a partner can carry the scoring, defend the other alliance's best scorer. Every point they fall short of their normal counts for you." };
   // 2) Patterns in your games.
   const tips = [];
   const modes = A.byMode.filter((m) => m.n >= 3).sort((a, b) => a.perf - b.perf);
   if (modes.length > 1 && modes[0].perf < -25) tips.push(`You score <b>${Math.round(-modes[0].perf)} pts per robot below your normal</b> in ${modes[0].k}v${modes[0].k} (vs ${signed(Math.round(modes[modes.length - 1].perf))} in ${modes[modes.length - 1].k}v${modes[modes.length - 1].k}). That's the mode to practise.`);
-  const bots = A.byRobot.filter((b) => b.n >= 3).sort((a, b) => a.perf - b.perf);
+  const bots = A.byRobot.filter((b) => b.n >= 8).sort((a, b) => a.perf - b.perf);
   if (bots.length > 1) tips.push(`Your best tracked robot is <b>${bots[bots.length - 1].k} ${esc(robotName(bots[bots.length - 1].k))}</b> (${signed(Math.round(bots[bots.length - 1].perf))} pts per robot vs your normal, ${bots[bots.length - 1].w}-${bots[bots.length - 1].l}); your worst is <b>${bots[0].k} ${esc(robotName(bots[0].k))}</b> (${signed(Math.round(bots[0].perf))}, ${bots[0].w}-${bots[0].l}).`);
   const mr = myRobots(f.name), mainBot = A.byRobot.sort((a, b) => b.n - a.n)[0];
   if (mr && mainBot) { const cur = mr.find((m) => m.r.team === mainBot.k), bestR = mr[0]; if (cur && bestR && bestR.r.team !== mainBot.k && bestR.fit - cur.fit > 3) tips.push(`You mostly play <b>${mainBot.k}</b> lately (fit ${Math.round(cur.fit)}), but <b>${bestR.r.team} ${esc(robotName(bestR.r.team))}</b> fits you better: fit ${Math.round(bestR.fit)} = robot ${bestR.r.rscore} × your skill ×${bestR.skill.toFixed(2)} (see Robots).`); }
@@ -1234,9 +1236,12 @@ function meAnalysis(f) {
   if (upsets.length >= 2) tips.push(`You lost <b>${upsets.length} games you were favoured to win</b> (over 60%). Check them in "Your worst games" below.`);
   const luck = rows.filter((r) => r.x.win === 1 && r.foePerf < -60);
   if (luck.length >= 2) tips.push(`${luck.length} of your wins came when opponents played well below their level. Don't count on those.`);
-  const improve = `<div class="card"><h3>What to improve <span class="sp">biggest gains first</span></h3>
-    ${gaps.length ? `<table class="mini"><thead><tr><th>Area</th><th class="num">You</th><th class="num" title="Typical of drivers ranked 10-30 places above you">Drivers just above you</th><th class="num" title="Scout score you'd gain by matching them">Score gain</th><th>How</th></tr></thead><tbody>${gaps.slice(0, 5).map((g) => `<tr><td><b>${L[g.k]}</b> <span class="dim">· ${Math.round(W[g.k] * 100)}%</span></td><td class="num mono">${showV(g.k, g.mine)}</td><td class="num mono">${showV(g.k, g.tgt)}</td><td class="num mono" style="color:var(--good)">+${g.gain.toFixed(1)}</td><td style="white-space:normal">${how[g.k] || ""}</td></tr>`).join("")}</tbody></table>` : '<div class="mute">You already match the drivers just above you everywhere. Keep stacking results.</div>'}
-    ${tips.length ? `<div class="sub" style="margin-top:16px">From your last ${rows.length} tracked games</div><ul style="margin:6px 0 0;padding-left:18px;line-height:1.6">${tips.map((t) => `<li>${t}</li>`).join("")}</ul>` : ""}</div>`;
+  // The plan: the three score parts worth most, each with a target, then what this driver's own games say.
+  const totalGain = gaps.slice(0, 3).reduce((t, g) => t + g.gain, 0);
+  const steps = gaps.slice(0, 3).map((g) => `<b>${L[g.k]}</b> <span class="mono" style="color:var(--good)">≈ +${g.gain.toFixed(1)}</span><br>You're at <b>${showV(g.k, g.mine)}</b>; drivers just above you are at <b>${showV(g.k, g.tgt)}</b>. ${how[g.k] || ""}`);
+  const improve = `<div class="card" style="border-color:var(--acc)"><h3>Your improvement plan <span class="sp">biggest gains first · ≈ scout score points</span></h3>
+    ${steps.length ? `<p class="mute" style="font-size:13px;margin:0 0 6px">Compared with drivers 10–30 places above you. Matching them on these is worth about <b>+${totalGain.toFixed(1)}</b> points.</p><ol class="whyl plan">${steps.map((t) => `<li>${t}</li>`).join("")}</ol>` : '<div class="mute">You already match the drivers just above you everywhere. Keep stacking results.</div>'}
+    ${tips.length ? `<div class="sub" style="margin-top:14px">What your last ${rows.length} tracked games show</div><ul class="whyl">${tips.map((t) => `<li>${t}</li>`).join("")}</ul>` : ""}</div>`;
   const best = [...rows].sort((a, b) => b.perf - a.perf).slice(0, 6), worst = [...rows].sort((a, b) => a.perf - b.perf).slice(0, 6), weakOpp = [...rows].sort((a, b) => a.foePerf - b.foePerf).filter((r) => r.foePerf < 0).slice(0, 6);
   const grpTbl = (g, label, fmtK) => `<table class="mini"><thead><tr><th>${label}</th><th class="num">Games</th><th class="num">W-L</th><th class="num" title="Points per robot vs your normal">vs normal</th></tr></thead><tbody>${g.sort((a, b) => b.n - a.n).map((a) => `<tr><td>${fmtK(a.k)}</td><td class="num mono">${a.n}</td><td class="num mono">${a.w}-${a.l}</td><td class="num mono" style="color:${a.perf >= 0 ? "var(--good)" : "var(--red)"}">${signed(Math.round(a.perf))}</td></tr>`).join("")}</tbody></table>`;
   const matches = `<section><div class="sec-h"><h2>Match analysis</h2><p>Your last ${rows.length} tracked games (this grows every time the data is refreshed). "vs normal" compares points per robot with that player's usual for the mode; robot numbers are shown when that player's own record names it.</p></div>
@@ -1498,6 +1503,7 @@ function vMe() {
       <div class="meta" style="display:flex;gap:8px;margin-top:12px"><button class="btn sm" data-p="${esc(f.name)}">Full profile & every match</button><button class="btn sm" data-cmpadd="${esc(f.name)}">+ Compare</button><button class="btn sm" data-meclear>Not you?</button></div></div>
     <div style="text-align:right"><div class="mute" style="font-size:12px;text-transform:uppercase;letter-spacing:1.2px">Overall rank</div><div class="bigrank">#${f.globalRank}</div><div class="mute">of ${fmt(ALL.length)} · top ${Math.max(1, Math.ceil((f.globalRank / ALL.length) * 100))}%</div></div>
   </div></div>
+  ${AN.improve ? `<section>${AN.improve}</section>` : ""}
   ${evBlock ? `<section>${evBlock}</section>` : ""}
   <section><div class="sw">
     <div class="card"><h3>Where your score comes from <span class="sp">percentile vs every driver</span></h3>
@@ -1819,8 +1825,8 @@ function pairStats(a, b, ms) {
 const mainRobot = (n) => { const c = new Map(); RM.filter((x) => x.owner === n).slice(0, 30).forEach((x) => c.set(x.team, (c.get(x.team) || 0) + 1)); const t = [...c.entries()].sort((a, b) => b[1] - a[1])[0]; return t ? t[0] : null; };
 let CMPPAIR = "", CMPKIND = "all", CMPMORE = false;
 const RTYPES = { turret: ["Turrets", "roller floor, dye rotor, spindexer and double turrets"], dumper: ["Dumpers", "short and tall dumpers, aim with the chassis"], none: ["No shooter", "feeders and hoarders"] };
-// frsim's own archetype for each robot (robot picker): turrets vs dumpers (short or tall).
-const RTURRET = new Set([118, 125, 180, 359, 604, 971, 1323, 1360, 1690, 1706, 2056, 4414, 4946, 5000, 5460].map(String));
+// Turrets vs dumpers (short or tall). 5460 Strike Zone is a dumper (corrected Dec 21 by someone who plays it).
+const RTURRET = new Set([118, 125, 180, 359, 604, 971, 1323, 1360, 1690, 1706, 2056, 4414, 4946, 5000].map(String));
 const robotType = (t) => { const s = SPECS[t]; return !s ? null : !(s[5] > 0) ? "none" : RTURRET.has(String(t)) ? "turret" : "dumper"; };
 let CMPWHY = "", CMPRMODE = "team", CMPRTYPE = "all", CMPRALL = false;
 // How well a driver scores on each robot (and robot type): their points per robot vs what the average driver scores on
@@ -2729,6 +2735,7 @@ $("#foot").innerHTML = `Unofficial scouting tool built on frsim.com's public eve
 const saved = new URLSearchParams(location.hash.slice(1)).get("e") || localStorage.getItem("scout-event");
 setEvent(saved && saved !== "all" && EVENTS.some((e) => e.id === saved) ? saved : saved === "all" ? "all" : (EVENTS.find((e) => /corgi/i.test(e.name)) || EVENTS.find((e) => stCls(e) !== "done") || EVENTS[0])?.id || "all");
 { const rv = sessionStorage.getItem("scout-reload-view"); if (rv) { sessionStorage.removeItem("scout-reload-view"); view = rv; } }
+if (FULL) initModes(); // opened without a startup snapshot: "vs normal" needs these before the first render
 render();
 // Full data in the background: merge the profiles' match histories in, build what depends on them, re-render.
 function loadFull() {
