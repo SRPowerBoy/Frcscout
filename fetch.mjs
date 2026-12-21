@@ -96,7 +96,7 @@ const lightRank = (r) => ({
 });
 const lightBracket = (b) => (b?.series || []).map((s) => ({
   id: s.id, label: s.label || s.name, a: s.teamA, b: s.teamB, result: s.result,
-  games: (s.games || []).map((g) => ({ score: g.score, winner: g.winner })),
+  games: (s.games || []).map((g) => ({ score: g.score, winner: g.winner, at: g.at || null })),
 }));
 const lightTeams = (ts) => (ts || []).map((t) => ({
   id: t.id, name: t.name, captain: t.captain, members: t.members.filter((m) => !m.bot).map((m) => m.name),
@@ -223,7 +223,7 @@ async function load(n) {
   };
   const st = p.stats?.rebuilt;
   // frsim only shows the latest 20 matches, so keep every match we've seen across pulls (newest 150).
-  const fresh = (p.matches?.rebuilt || []).map((m) => [m.at, m.team, m.scored, m.against, m.mates, m.foes, m.ranked ? 1 : 0, m.event ? 1 : 0]);
+  const fresh = (p.matches?.rebuilt || []).map((m) => [m.at, m.team, m.scored, m.against, m.mates, m.foes, m.ranked ? 1 : 0, m.event ? 1 : 0, null, m.replay || null]);
   // Ranked games also list every player's robot (index 8: [teammates' robots, opponents' robots]), and go back
   // further (30 games), so they fill in robot lineups and add matches the 20-game list has already dropped.
   for (const g of p.rebuiltRanked?.recent || []) {
@@ -234,8 +234,9 @@ async function load(n) {
     else fresh.push([g.at, g.team, g.score[0], g.score[1], g.mates.map((x) => x.name), g.opponents.map((x) => x.name), 1, 0, bots]);
   }
   const keep = new Map((profCache[n]?.recent || []).map((m) => [m[0], m]));
+  // a replay id the older copy of a match already had stays when the new copy has none
   // the same ranked game from the other list (a few ms apart) shouldn't be stored twice
-  fresh.forEach((m) => { for (const [k, o] of keep) if (k !== m[0] && Math.abs(k - m[0]) < 10e3 && o[2] === m[2] && o[3] === m[3]) keep.delete(k); keep.set(m[0], m); });
+  fresh.forEach((m) => { for (const [k, o] of keep) if (k !== m[0] && Math.abs(k - m[0]) < 10e3 && o[2] === m[2] && o[3] === m[3]) keep.delete(k); const old = keep.get(m[0]); if (!m[9] && old?.[9]) m[9] = old[9]; keep.set(m[0], m); });
   profCache[n] = {
     _t: now, v: 5, name: p.name, was: (p.was || []).filter((w) => w?.name).map((w) => [w.name, w.until || now]), region: p.region, frcTeam: p.frcTeam, created: p.created, lastOnline: p.lastOnline,
     title: p.rebuiltTitle || null,
@@ -243,7 +244,8 @@ async function load(n) {
     events: p.events || null,
     awards: (p.awards || []).filter((a) => a.game === "rebuilt").map((a) => ({ name: a.name, kind: a.kind, at: a.at })),
     // [at, robot, scored, against, mates, foes, ranked, event]
-    recent: [...keep.values()].sort((a, b) => b[0] - a[0]).slice(0, 150),
+    // [.., 8: robots, 9: replay id]; replays only on the newest 60 (frsim lets old ones go, and the ids add up)
+    recent: [...keep.values()].sort((a, b) => b[0] - a[0]).slice(0, 150).map((m, i) => (i < 60 || !m[9] ? m : m.slice(0, 9))),
     // lifetime games on each robot: [team, games]
     rb: (st?.robots || []).map((r) => [r.team, r.games]),
     rbn: Object.fromEntries((st?.robots || []).filter((r) => r.name).map((r) => [r.team, r.name])),
