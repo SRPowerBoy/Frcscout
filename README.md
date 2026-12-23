@@ -14,7 +14,7 @@ A scouting site for [FRS Simulator](https://frsim.com) REBUILT events and driver
 - **Ranked seasons:** only the current ranked season is used. When frsim resets the ladders, last season's ratings and rating history are dropped and everyone shows as unplaced until they place again.
 - **Bad-game outliers:** a match where a driver did far worse than they normally do (below their own Q1 − 1.5×IQR of performance vs expectation, 12+ matches needed) is left out of that driver's match rating, adjusted scoring and Elo. Teammates and opponents keep the match.
 - **New robots:** every robot with a tracked 3v3 game is ranked. Robots with few games are pulled toward an average robot (60) and tagged "few games"; new ones are tagged NEW for 10 days. Your robots splits robots you've played from ones you haven't (those only get a marked guess).
-- **Score weights:** 85% is how you play match by match (adjusted scoring 25%, match rating 25%, Elo 15%, defense 10%, own event points 5%, event results 5%), experience 15%, ranked ladder rank 0% while the new season settles. Defense = points opponents score against you vs their norm; foul points frsim awards the other alliance land there too.
+- **Score weights:** see [The scout score](#the-scout-score). Defense = points opponents score against you vs their norm; foul points frsim awards the other alliance land there too.
 - **3v3 only (off):** `ONLY3` in index.html limits the match models to 3v3. Backtest: 73.6% of later 3v3 winners called vs 77.3% with every mode, so it stays off.
 - **No credit for carries:** event results are 90% qual rank and only 10% playoff depth, and titles add little, because playoffs and titles are alliance results. Per-driver event points count 5%.
 - **Robot learning:** the robot model has a shared term for how practised each driver is on their robot at the time of the match (games on it, banded), so new robots aren't blamed for first-game drivers.
@@ -32,20 +32,26 @@ Every driver is rated on one scale (50 = the median driver, 99 = the best):
 
 | Weight | Input |
 | --- | --- |
-| 32% | Experience (matches, hours, events entered) |
-| 25% | Ranked rating: 3v3 counts most, 2v2 a bit less, 1v1 very little |
-| 15% | Match rating: how much each driver adds to their alliance's winning margin, solved match by match over every game we can see (1v1 games count 0.2× a team game) |
-| 10% | Elo: updated after every match in order, event games count more |
-| 8% | Tournament results (qual rank, playoff depth, finals, titles, community placings) |
-| 10% | Adjusted scoring: points you put up per match beyond what your teammates, your robot and the level of the opponents explain (all solved together over every match) |
+| 30% | Match rating: how much each driver adds to their alliance's winning margin, solved match by match over every game that counts (1v1 games count 0.2× a team game) |
+| 28% | Adjusted scoring: points you put up per match beyond what your teammates, your robot and the level of the opponents explain (all solved together over every match) |
+| 15% | Elo: updated after every match in order, event games count more |
+| 10% | Defense: points opponents score against you vs their norm |
+| 10% | Experience (matches, hours, events entered) |
+| 5% | Own event points |
+| 2% | Tournament results (mostly qual rank) |
+| 0% | Ranked ladder rating, while the new season settles |
 | 0% | Win rate and recent form (shown on the site, but they added nothing on top of the rest) |
 | 0% | Blocks (ignored on purpose) |
 
-Recent results count most: a match or event from today counts fully, and its weight drops in a straight line to 1/10 at 30 days old. Anything older than a month counts 1/10 as much. No lifetime averages go into the score.
+Recent results count most: a match or event from today counts fully, and its weight drops in a straight line to 1/10 at 30 days old. Anything older than a month counts 1/10 as much. No lifetime averages go into the score, but Experience does use lifetime totals.
+
+**Win chances** add up the drivers' strength (the scout score before it's put on the 1–99 scale), with two adjustments: an alliance's best driver counts 0.7×, and drivers with under 5 tracked games are marked down a little. They don't know which robot each driver will bring.
 
 ## How accurate it is
 
-The weights come from a backtest in `backtest/`: every match we have (about 52,000) is predicted using only data from before it, and the weights that pick the most winners are kept. Picking the alliance with the higher total strength:
+The site shows the current number. `holdout.mjs` hides each of the last 2 weeks in turn, rates everyone on what came before, and predicts the hidden matches. Lifetime totals behind Experience can't be rewound, so it's slightly generous.
+
+The table below is from the original Dec 12 fit; the weights have changed since. Those weights come from a backtest in `backtest/`: every match we have (about 52,000) is predicted using only data from before it, and the weights that pick the most winners are kept. Picking the alliance with the higher total strength:
 
 | Test | Before | Now |
 | --- | --- | --- |
@@ -76,6 +82,6 @@ frsim lists every player's old names and when they changed. The fetcher merges a
 
 ## Live updates
 
-`.github/workflows/live.yml` runs `node fetch.mjs --live` every 5 minutes. That pull fetches only the events and the drivers in live or upcoming events, takes a few seconds, and deploys to Pages. A full pull runs once a day. Open pages check `version.json` and reload in place when new data is out. GitHub can start scheduled runs a few minutes late.
+`.github/workflows/live.yml` runs `node fetch.mjs --live` every 5 minutes. That pull fetches only the events and the drivers in live or upcoming events, takes a few seconds, and deploys to Pages. A full pull runs once a day; drivers who are playing regularly are pulled again every time, everyone else every 3 days (frsim only shows a player's latest 20 matches, 30 for ranked). Open pages check `version.json` and reload in place when new data is out. GitHub can start scheduled runs a few minutes late.
 
 The **You** page also has **What to improve**: your biggest score gains compared with the drivers just above you, plus patterns from your recent games. **Match analysis** shows your best and worst games, and games where opponents played below their level, with the robots everyone used. The **Robots** page ranks every robot for you: robot edge + practice effect + your own results on it.

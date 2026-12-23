@@ -189,7 +189,12 @@ function migrateRenames() {
   for (const [k, c] of Object.entries(profCache)) for (const [o, u] of c?.was || []) { const oc = profCache[o]; if (oc && !oc.missing && !oc.alias && o !== k && (oc._t || 0) < u) moveTo(o, k); }
 }
 migrateRenames();
-const stale = (n) => (LIVE && !hot.has(n) ? false : FRESH) || !profCache[n] || profCache[n].v !== 5 || now - profCache[n]._t > (hot.has(n) ? HOT_AGE * HOUR : 3 * DAY);
+// frsim only shows a player's last 20 matches (30 ranked), so anyone playing regularly is pulled again every day, or
+// games scroll off before we see them. "Playing" = in any match we have from 2 days before their last pull onwards.
+const lastPlayed = new Map();
+for (const [n, c] of Object.entries(profCache)) for (const m of c?.recent || []) for (const x of [n, ...(m[4] || []), ...(m[5] || [])]) if (m[0] > (lastPlayed.get(x) || 0)) lastPlayed.set(x, m[0]);
+const coldAge = (n) => ((lastPlayed.get(n) || 0) > profCache[n]._t - 2 * DAY ? 18 * HOUR : 3 * DAY);
+const stale = (n) => (LIVE && !hot.has(n) ? false : FRESH) || !profCache[n] || profCache[n].v !== 5 || now - profCache[n]._t > (hot.has(n) ? HOT_AGE * HOUR : coldAge(n));
 const neighbours = (p) => (p?.v >= 2 ? p.recent || [] : []).flatMap((m) => [...(m[4] || []), ...(m[5] || [])]);
 const seen = new Set(), queue = [];
 const enqueue = (n) => { if (n && !seen.has(n) && seen.size < MAX) { seen.add(n); queue.push(n); } };
