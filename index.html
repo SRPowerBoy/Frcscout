@@ -403,6 +403,40 @@ footer::before{content:"";display:block;border-top:1px solid var(--line2);margin
 .verdict .line{margin-top:14px;padding-top:12px;border-top:1px solid var(--line2);font:800 26px/1 var(--cond)}
 .verdict .warn{margin-top:12px;font-size:12px;line-height:1.5;color:var(--gold)}
 
+/* partners, records, beat the model */
+.ptiles .pn,.rechero .pn{font-size:19px;font-weight:800;margin:2px 0 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pt .mute,.try .mute{font-size:12.5px}
+.trygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.try{display:flex;align-items:center;gap:12px;padding:14px 16px}.try>div:first-child{flex:1;min-width:0}.try .mute{margin-top:4px}
+.recgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.recgrid>.card:last-child{grid-column:1/-1}
+.rec{display:grid;grid-template-columns:20px minmax(56px,auto) minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.rec:last-child{border:0;padding-bottom:0}.rec .i{font:600 12px var(--mono);color:var(--dim)}.rec .b{font:800 24px/1 var(--cond);color:var(--text)}
+.rec .who{font-size:13.5px;font-weight:600;overflow-wrap:anywhere}.rec .mute{font-size:12px;margin-top:3px;overflow-wrap:anywhere}
+.rechero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:28px;align-items:center}.rechero .big{font:800 92px/.85 var(--cond);color:var(--acc);letter-spacing:-1px}.rechero .pn{display:block}
+.callbar{display:flex;border:1px solid var(--line2);border-radius:var(--r);background:var(--panel)}
+.callbar>div{padding:14px 22px;border-right:1px solid var(--line2);font:700 13px var(--cond);letter-spacing:1px;text-transform:uppercase;color:var(--mute)}
+.callbar>div:last-child{border:0;flex:1;display:flex;flex-direction:column;justify-content:center;gap:8px;align-items:flex-end}
+.callbar b{display:block;font:800 34px/1 var(--cond);color:var(--text);letter-spacing:0;margin-bottom:4px}.callbar span{display:block;font:500 12px var(--sans);letter-spacing:0;text-transform:none;color:var(--mute)}
+.call{transition:opacity .2s}.call.lost{opacity:.55}.cdr{display:flex;align-items:center;justify-content:space-between;min-height:38px;border-bottom:1px solid var(--line);font-size:15px;font-weight:600}
+.cbtn{width:100%;margin-top:16px;height:48px;font-size:17px;justify-content:center;text-align:center}.side.red .cbtn:hover{border-color:var(--red);color:var(--red)}.side.blue .cbtn:hover{border-color:var(--blue);color:var(--blue)}
+.cs{font:800 48px/1 var(--cond);margin-top:16px}.cnext{height:44px;padding:0 24px}
+.why2{display:grid;grid-template-columns:150px minmax(0,1fr) 74px;gap:9px 16px;align-items:center;font-size:13px}
+.why2 .k{color:var(--mute);font-weight:600}.why2 .t{position:relative;height:12px;background:var(--bg2);border-radius:2px}.why2 .t::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:#465066}
+.why2 .t i{position:absolute;top:0;bottom:0}.why2 .rd{right:50%;background:var(--red)}.why2 .bl{left:50%;background:var(--blue)}.why2 .mono{text-align:right;font-weight:700;font-size:12.5px}
+@media (max-width:1600px){.findbtn kbd,.findbtn .t{display:none}nav button{padding:0 8px;letter-spacing:.6px}}
+@media (max-width:1180px) and (min-width:981px){.brand>div:last-child{display:none}nav button{padding:0 7px}}
+@media (max-width:980px){.recgrid{grid-template-columns:minmax(0,1fr)}.msheet{max-height:70vh;overflow:auto}.callgrid .verdict{order:0}}
+@media (max-width:640px){
+  .rec{grid-template-columns:minmax(52px,auto) minmax(0,1fr);gap:4px 12px}.rec .i{display:none}.rec>:nth-child(4){grid-column:2;justify-self:start}
+  .rechero{grid-template-columns:minmax(0,1fr);gap:12px}.rechero .big{font-size:72px}
+  .callbar{flex-wrap:wrap}.callbar>div{flex:1;padding:12px 14px}.callbar>div:last-child{flex:1 0 100%;border-top:1px solid var(--line2);align-items:flex-start}
+  .callgrid{gap:12px}.callgrid .call{padding:12px 14px}.cdr{min-height:34px}.cbtn{margin-top:10px}
+  .why2{grid-template-columns:86px minmax(0,1fr) 62px;gap:9px 10px;font-size:12px}.kbd{display:none}
+  .ptiles .pn{font-size:16px;overflow-wrap:anywhere}.ptiles .card h3{font-size:12.5px;letter-spacing:.5px;flex-wrap:nowrap}
+  .mehero .meta{flex-wrap:wrap}.mehero .btn{white-space:nowrap}
+}
+
 /* method */
 .wt{align-items:flex-start}
 .wt span{display:block;line-height:1.6;font-size:13px}
@@ -1525,9 +1559,9 @@ const PRED = JSON.parse(localStorage.getItem("scout-pred") || '{"red":["","",""]
 ["red", "blue"].forEach((k) => (PRED[k] = (PRED[k] || []).map(curName)));
 const save = () => { localStorage.setItem("scout-compare", JSON.stringify(CMP)); localStorage.setItem("scout-pred", JSON.stringify(PRED)); };
 
-// Eight main pages. Everything about one event sits under "Event" with its own row of tabs, so nothing scrolls off.
+// The main pages. Everything about one event sits under "Event" with its own row of tabs, so nothing scrolls off.
 const EVVIEWS = ["events", "overview", "groups", "drivers", "selection", "allyrobots", "picks"], isEv = (v) => EVVIEWS.includes(v);
-const MAIN = [["rankings", "Rankings"], ["me", "You"], ["event", "Event"], ["compare", "Compare"], ["builder", "Alliance builder"], ["predict", "Predict"], ["robots", "Robots"], ["method", "Method"]];
+const MAIN = [["rankings", "Rankings"], ["me", "You"], ["event", "Event"], ["compare", "Compare"], ["partners", "Partners"], ["builder", "Builder"], ["predict", "Predict"], ["robots", "Robots"], ["records", "Records"], ["call", "Challenge"], ["method", "Method"]];
 let LASTEV = "overview";
 const mainOf = (v) => (isEv(v) ? "event" : v);
 function evTabs() {
@@ -1536,7 +1570,7 @@ function evTabs() {
 }
 const navHtml = () => MAIN.map(([k, l]) => `<button data-v="${k}" class="${mainOf(view) === k ? "on" : ""}" ${mainOf(view) === k ? 'aria-current="page"' : ""}>${l}</button>`).join("");
 const subnav = () => `<div class="subnav" role="navigation" aria-label="Event pages">${evTabs().map(([k, l]) => `<button data-v2="${k}" class="${view === k ? "on" : ""}" ${view === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</div>`;
-const MORE = [["compare", "Compare", "Up to four drivers side by side"], ["builder", "Alliance builder", "Put alliances together and test them"], ["predict", "Predict", "Win chance for any match"], ["method", "Method", "How the scout score works"]];
+const MORE = [["compare", "Compare", "Up to four drivers side by side"], ["partners", "Partners", "Who a driver wins with and who beats them"], ["builder", "Alliance builder", "Put alliances together and test them"], ["predict", "Predict", "Win chance for any match"], ["records", "Records", "Top scores, upsets and streaks"], ["call", "Challenge", "Beat the model: call real matches against the predictor"], ["method", "Method", "How the scout score works"]];
 function mnavHtml() {
   const on = mainOf(view), more = MORE.some(([k]) => k === on);
   return [["rankings", "Rankings", "trophy"], ["me", "You", "user"], ["event", "Event", "calendar"], ["robots", "Robots", "bot"]].map(([k, l, i]) => `<button data-v2="${k}" class="${on === k ? "on" : ""}">${ic(i, 20)}${l}</button>`).join("") + `<button data-msheet class="${more ? "on" : ""}" aria-expanded="false">${ic("menu", 20)}More</button>`;
@@ -1556,7 +1590,7 @@ function render() {
   const m = meF();
   $("#mebtn").className = "mebtn" + (m ? "" : " unset");
   $("#mebtn").innerHTML = m ? `<span class="av">${esc(m.name.charAt(0).toUpperCase())}</span><span class="nm">${esc(m.name)}</span> <span class="mono dim">#${m.globalRank}</span>` : `<span class="av">?</span><span class="nm">Set your driver</span>`;
-  $("#app").innerHTML = (isEv(view) ? (view === "events" ? toolHead("All <span>events</span>", "Pick an event to scout its field, divisions and alliances.") : hero()) + subnav() : "") + ({ rankings: vRank, me: vMe, events: vEvents, overview: vOverview, groups: vGroups, drivers: vDrivers, compare: vCompare, builder: vBuilder, predict: vPredict, selection: vSelection, allyrobots: vAllyRobots, picks: vPicks, robots: vRobots, method: vMethod }[view])();
+  $("#app").innerHTML = (isEv(view) ? (view === "events" ? toolHead("All <span>events</span>", "Pick an event to scout its field, divisions and alliances.") : hero()) + subnav() : "") + ({ rankings: vRank, me: vMe, events: vEvents, overview: vOverview, groups: vGroups, drivers: vDrivers, compare: vCompare, partners: vPartners, records: vRecords, call: vCall, builder: vBuilder, predict: vPredict, selection: vSelection, allyrobots: vAllyRobots, picks: vPicks, robots: vRobots, method: vMethod }[view])();
   after();
 }
 
@@ -1665,7 +1699,7 @@ function vMe() {
     <div class="ring" style="width:110px;height:110px"><svg width="110" height="110" viewBox="0 0 110 110"><circle cx="55" cy="55" r="48" stroke="#1e2533" stroke-width="9" fill="none"/><circle cx="55" cy="55" r="48" stroke="#5b8bd4" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="${(2 * Math.PI * 48 * f.score) / 100} ${2 * Math.PI * 48}"/></svg><div class="n"><div>${f.score}<small>scout</small></div></div></div>
     <div><div style="font-size:26px;font-weight:800;letter-spacing:-.5px">${esc(f.name)}${teamTag(f.team)}</div>
       <div class="meta" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><span class="sc ${tc}" style="height:22px;font-size:11px">${tn.toUpperCase()}</span>${f.region ? `<span class="chip">${esc(f.region)} · #${reg.indexOf(f) + 1} of ${reg.length}</span>` : ""}${rankBadge(f.r3, "3v3")}${rankBadge(f.r2, "2v2")}${rankBadge(f.r1, "1v1")}</div>
-      <div class="meta" style="display:flex;gap:8px;margin-top:12px"><button class="btn sm" data-p="${esc(f.name)}">Full profile & every match</button><button class="btn sm" data-cmpadd="${esc(f.name)}">+ Compare</button><button class="btn sm" data-meclear>Not you?</button></div></div>
+      <div class="meta" style="display:flex;gap:8px;margin-top:12px"><button class="btn sm" data-p="${esc(f.name)}">Full profile & every match</button><button class="btn sm" data-ptgo="${esc(f.name)}">Your partners & rivals</button><button class="btn sm" data-cmpadd="${esc(f.name)}">+ Compare</button><button class="btn sm" data-meclear>Not you?</button></div></div>
     <div style="text-align:right"><div class="mute" style="font-size:12px;text-transform:uppercase;letter-spacing:1.2px">Overall rank</div><div class="bigrank">#${f.globalRank}</div><div class="mute">of ${fmt(ALL.length)} · top ${Math.max(1, Math.ceil((f.globalRank / ALL.length) * 100))}%</div></div>
   </div></div>
   ${AN.improve ? `<section>${AN.improve}</section>` : ""}
@@ -2207,6 +2241,18 @@ function eventMatches(e) {
   }
   return out;
 }
+// The win chance comes from the drivers' scout scores, which are sums of parts, so the gap between two alliances
+// splits exactly into those parts. Each is shown as how far it alone would move a 50/50 match.
+function predWhy(r, b) {
+  if (!r.length || r.length !== b.length || ![...r, ...b].every((n) => byName[n].m)) return "";
+  const kk = HO?.[Math.min(3, r.length)]?.k || XM.k, z = (l, k) => l.reduce((q, n) => q + (W[k] * byName[n].m[k]) / SC.st[k].s, 0);
+  const parts = Object.keys(W).filter((k) => W[k] && SC?.st?.[k]?.s).map((k) => ({ l: PCL[k], d: z(r, k) - z(b, k) })), sum = parts.reduce((q, x) => q + x.d, 0);
+  if (r.length > 1) parts.push({ l: "Markdowns", d: allyScore(r) - allyScore(b) - sum });
+  const rows = parts.map((x) => ({ ...x, v: (Phi(x.d / kk) - 0.5) * 100 })).filter((x) => Math.abs(x.v) >= 0.5).sort((x, y) => Math.abs(y.v) - Math.abs(x.v)), mx = Math.max(5, ...rows.map((x) => Math.abs(x.v)));
+  const cr = chemistry(r), cb = chemistry(b), ch = (c) => (c?.n ? `${c.n} games with at least two of these drivers together (${c.w}-${c.l})` : "no games together");
+  return `<div class="card" style="margin-top:16px"><h3>What decides it <span class="sp">how far each part alone moves a 50/50 match</span></h3>${rows.length ? `<div class="why2">${rows.map((x) => `<span class="k">${x.l}</span><div class="t"><i class="${x.v > 0 ? "rd" : "bl"}" style="width:${(Math.abs(x.v) / mx) * 50}%"></i></div><span class="mono ${x.v > 0 ? "al-r" : "al-b"}">${x.v > 0 ? "Red" : "Blue"} +${Math.round(Math.abs(x.v))}</span>`).join("")}</div>` : '<div class="mute">These alliances are level on every part of the score.</div>'}
+    ${cr ? `<p class="mute" style="font-size:12.5px;margin:14px 0 0">Red has ${ch(cr)}; blue has ${ch(cb)}. Playing together isn't part of the win chance.${rows.some((x) => x.l === "Markdowns") ? " Markdowns: an alliance's best driver counts a bit less, and so do drivers with very few tracked games." : ""}</p>` : ""}</div>`;
+}
 function vPredict() {
   const side = (k, label) => {
     const names = PRED[k].filter((n) => byName[n]);
@@ -2237,7 +2283,7 @@ const rf = p >= 0.5, close = Math.abs(p - 0.5) < 0.005, split = !close && Math.a
   const teamSel = (k) => teams.length ? `<select class="pickin" data-teamfill="${k}" style="margin-bottom:10px"><option value="">Fill with ${EV.style === "bracket" ? "a team" : "an entry"} from ${esc(titleCase(cleanName(EV.name)))}…</option>${teamRows().map((x) => `<option value="${esc(x.t.id)}">${esc(x.t.name)} · ${fmt(x.x)} xPts</option>`).join("")}</select>` : "";
   return `${toolHead("Match <span>predictor</span>", "Load any match from an event, or pick drivers for red and blue. Works for 1v1, 2v2 and 3v3.")}<section>
   ${matchPick}<div class="pred"><div>${teamSel("red")}${side("red", "Red")}</div>${mid}<div>${teamSel("blue")}${side("blue", "Blue")}</div></div>
-  <div style="margin-top:14px;display:flex;gap:10px"><button class="btn" data-predswap>Swap sides</button><button class="btn" data-predclear>Clear</button></div>
+  ${predWhy(r, b)}<div style="margin-top:14px;display:flex;gap:10px"><button class="btn" data-predswap>Swap sides</button><button class="btn" data-predclear>Clear</button></div>
   <p class="note" style="margin-top:18px">Win chance comes from the alliance's drivers' scout scores (its best driver counts a bit less, and drivers with under 5 tracked games are marked down): it picked the winner of ${accTxt()}, more often than predicted points do. Predicted scores use each driver's <b>xPts</b>, the points they add per match. Treat close calls as coin flips. Blocks aren't in it.</p></section>`;
 }
 
@@ -2715,6 +2761,140 @@ function vRobots() {
   <div style="margin-top:16px">${body}</div></section>`;
 }
 
+/* ───────────────── Partners: who a driver wins with, who gives them trouble ───────────────── */
+const PT = { n: "", mode: "team", tab: "with", all: false };
+const inMode = (m, mode) => { const k = Math.max(m.red.length, m.blue.length); return mode === "all" || (mode === "team" ? k >= 2 : k === +mode); };
+const knownM = (m) => m.red.every((n) => byName[n]) && m.blue.every((n) => byName[n]);
+const whenT = (t) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const recCell = (r) => `<span class="mono" style="color:${r.w >= r.l ? "var(--good)" : "var(--red)"}">${r.w}-${r.l}</span>`;
+const edgeCell = (v) => `<span class="mono" style="color:${v >= 0.02 ? "var(--good)" : v <= -0.02 ? "var(--red)" : "var(--mute)"}">${v >= 0 ? "+" : "−"}${Math.abs(Math.round(v * 100))}</span>`;
+// Everyone this driver has shared an alliance with or faced. "Edge" is wins above what the ratings expected in those
+// exact games, pulled toward zero when there are only a few of them, so 2-0 doesn't outrank 60-20.
+const PARTC = new Map();
+function partnersOf(n, mode) {
+  const key = n + "|" + mode; if (PARTC.has(key)) return PARTC.get(key);
+  const W1 = new Map(), V1 = new Map(), tot = { n: 0, w: 0, l: 0 };
+  const put = (M, o, won, exp, m) => { const r = M.get(o) || M.set(o, { name: o, n: 0, w: 0, l: 0, e: 0, last: 0 }).get(o); r.n++; won ? r.w++ : r.l++; r.e += exp; r.last = Math.max(r.last, m.t); };
+  for (const m of ALLM) {
+    const red = m.red.includes(n); if ((!red && !m.blue.includes(n)) || m.rs === m.bs || !inMode(m, mode) || !knownM(m)) continue;
+    const us = red ? m.red : m.blue, them = red ? m.blue : m.red, won = (m.rs > m.bs) === red, p = winProb(us, them);
+    tot.n++; won ? tot.w++ : tot.l++;
+    for (const o of us) if (o !== n) put(W1, o, won, p, m);
+    for (const o of them) put(V1, o, won, p, m);
+  }
+  const fin = (M) => [...M.values()].map((r) => ({ ...r, edge: (r.w - r.e) / (r.n + 8), xp: r.e / r.n })).sort((a, b) => b.n - a.n);
+  const out = { tot, with: fin(W1), vs: fin(V1) }; if (PARTC.size > 40) PARTC.clear(); PARTC.set(key, out); return out;
+}
+function vPartners() {
+  if (!FULL) return loadingFull("every match they've shared");
+  const f = byName[PT.n] || meF() || ALL[0]; PT.n = f.name;
+  const R = partnersOf(f.name, PT.mode), you = f.name === ME, who = you ? "you" : esc(f.name);
+  const min = 5, wq = R.with.filter((r) => r.n >= min), vq = R.vs.filter((r) => r.n >= 3);
+  const by = (l, g) => [...l].sort(g)[0], best = by(wq, (a, b) => b.edge - a.edge), most = R.with[0], nem = by(vq, (a, b) => a.edge - b.edge), fav = by(vq, (a, b) => b.edge - a.edge);
+  const tile = (h, r, line) => `<div class="card pt"><h3>${h}</h3>${r ? `<div class="pn"><span class="name lnk" data-p="${esc(r.name)}">${esc(r.name)}</span> ${scChip(byName[r.name].score)}</div><div class="mute">${line(r)}</div>` : `<div class="mute">Not enough games yet.</div>`}</div>`;
+  const exp = (r) => `${r.w}-${r.l}, expected to win ${pct(r.xp)}`;
+  const met = new Set(R.with.map((r) => r.name)), lately = NOW - 7 * DAY;
+  // Untried: about this driver's level (looking wider if they've teamed with nearly everyone there), played in the past week, never on the same side in the data.
+  const untried = (gap) => ALL.filter((x) => x !== f && !met.has(x.name) && Math.abs(x.score - f.score) <= gap && x.eloN >= 20 && (x.p.recent || []).some((m) => m.at > lately)).sort((a, b) => (b.region === f.region) - (a.region === f.region) || strength(b) - strength(a)).slice(0, 8), near = untried(6), fresh = near.length >= 4 ? near : untried(20);
+  const list = PT.tab === "vs" ? R.vs : R.with, rows = [...list].sort((a, b) => PT.sort === "edge" ? b.edge - a.edge : PT.sort === "win" ? b.w / b.n - a.w / a.n || b.n - a.n : PT.sort === "score" ? byName[b.name].score - byName[a.name].score : PT.sort === "last" ? b.last - a.last : b.n - a.n), shown = rows.slice(0, PT.all ? 1e9 : 25);
+  const th = (k, l, t) => `<th class="num" tabindex="0" data-ptsort="${k}" style="cursor:pointer" title="${t}">${l}${(PT.sort || "n") === k ? " ↓" : ""}</th>`;
+  const table = !rows.length ? `<div class="empty"><h4>No games in this mode</h4>Try another mode above.</div>` : `<div class="card" style="overflow:auto"><table class="mini"><thead><tr><th>${PT.tab === "vs" ? "Opponent" : "Partner"}</th>${th("score", "Scout", "Scout score")}${th("n", "Games", "Games in the data")}<th class="num" title="${you ? "Your" : "Their"} record in those games">Record</th>${th("win", "Win %", "Share won")}<th class="num" title="What the ratings expected in those exact games">Expected</th>${th("edge", "Edge", "Wins above expected per 100 games, pulled toward 0 when there are few games")}${th("last", "Last", "Last game")}</tr></thead><tbody>${shown.map((r) => `<tr data-p="${esc(r.name)}" style="cursor:pointer"><td><span class="name">${esc(r.name)}</span>${teamTag(byName[r.name].team)}</td><td class="num">${scChip(byName[r.name].score)}</td><td class="num mono">${r.n}</td><td class="num">${recCell(r)}</td><td class="num mono">${pct(r.w / r.n)}</td><td class="num mono dim">${pct(r.xp)}</td><td class="num">${edgeCell(r.edge)}</td><td class="num mono dim">${agoH(r.last)}</td></tr>`).join("")}</tbody></table>${rows.length > shown.length ? `<div style="margin-top:10px"><button class="btn sm" data-ptall>Show all ${rows.length}</button></div>` : ""}</div>`;
+  return `${toolHead("Partners <span>& rivals</span>", "Who a driver wins with, who beats them, and who's worth teaming up with next.")}<section>
+  <div class="tools"><div class="search">${ic("search", 15)}<input id="ptin" list="dl-all" aria-label="Driver" value="${esc(f.name)}" placeholder="Driver name"></div>
+  <div class="seg">${[["team", "All team games"], ["3", "3v3"], ["2", "2v2"]].map(([k, l]) => `<button data-ptmode="${k}" class="${PT.mode === k ? "on" : ""}">${l}</button>`).join("")}</div>
+  ${meF() && !you ? `<button class="btn" data-ptn="${esc(ME)}">Show me</button>` : ""}<span class="mute" style="margin-left:auto">${fmt(R.tot.n)} games · ${R.tot.w}-${R.tot.l}</span></div>
+  <div class="grid k4 ptiles">${tile("Best partner", best, exp)}${tile("Plays with most", most, (r) => `${r.n} games together, ${r.w}-${r.l}`)}${tile("Toughest opponent", nem && nem.edge < 0 ? nem : null, (r) => `${r.w}-${r.l} against them, expected ${pct(r.xp)}`)}${tile("Favourite opponent", fav && fav.edge > 0 ? fav : null, (r) => `${r.w}-${r.l} against them, expected ${pct(r.xp)}`)}</div></section>
+  <section><div class="tools"><div class="seg">${[["with", `Partners (${R.with.length})`], ["vs", `Opponents (${R.vs.length})`]].map(([k, l]) => `<button data-pttab="${k}" class="${PT.tab === k ? "on" : ""}">${l}</button>`).join("")}</div></div>${table}</section>
+  <section><div class="sec-h"><h2>Worth trying</h2><p>${near.length >= 4 ? "Close to" : "Nearest to"} ${you ? "your" : who + "'s"} level, active this week, and never on ${you ? "your" : "their"} alliance in the data.${f.region ? " Same region first." : ""}</p></div>
+  ${fresh.length ? `<div class="trygrid">${fresh.map((x) => `<div class="card try"><div><span class="name lnk" data-p="${esc(x.name)}">${esc(x.name)}</span><div class="mute">${x.region ? esc(x.region) + " · " : ""}${fmt(x.xpts)} xPts</div></div>${scChip(x.score)}<button class="btn sm" data-ptbuild="${esc(f.name)}|${esc(x.name)}">Build with</button></div>`).join("")}</div>` : `<div class="empty">Nobody new at this level played this week.</div>`}</section>
+  <p class="note">Edge is wins above what the ratings expected in those exact games, per 100, and it's pulled toward zero when there are only a few. A strong partner wins a lot for anyone, so edge is the better sign that two drivers click. Only games in the data count, and the ratings have already learned from them.</p>`;
+}
+
+/* ───────────────── Records ───────────────── */
+const REC = { mode: "3", span: "all" };
+const RECC = new Map();
+function records() {
+  const key = REC.mode + REC.span; if (RECC.has(key)) return RECC.get(key);
+  const k = +REC.mode, from = REC.span === "week" ? NOW - 7 * DAY : 0;
+  const ms = ALLM.filter((m) => m.kind !== "casual" && m.red.length === k && m.blue.length === k && m.t >= from && (REC.span !== "event" || m.kind === "event"));
+  const sc = ms.flatMap((m) => [m.rs, m.bs]).sort((a, b) => a - b), med = sc[sc.length >> 1] || 1;
+  const side = (m, r) => ({ m, names: r ? m.red : m.blue, foes: r ? m.blue : m.red, s: r ? m.rs : m.bs, a: r ? m.bs : m.rs });
+  const top = ms.flatMap((m) => [side(m, true), side(m, false)]).sort((a, b) => b.s - a.s).slice(0, 8);
+  const both = [...ms].sort((a, b) => b.rs + b.bs - a.rs - a.bs).slice(0, 8).map((m) => side(m, m.rs >= m.bs));
+  // Upsets only count when everyone is well rated and the favourite really played (no one-sided disconnects).
+  const ups = [], runs = new Map(), pair = new Map();
+  for (const m of ms) {
+    if (m.rs === m.bs) continue; const r = m.rs > m.bs, w = r ? m.red : m.blue, l = r ? m.blue : m.red;
+    const kn = knownM(m), p = kn ? winProb(w, l) : null;
+    if (kn && p < 0.4 && Math.min(m.rs, m.bs) >= med * 0.6 && [...w, ...l].every((n) => byName[n].eloN >= 20)) ups.push({ ...side(m, r), p });
+    for (const n of w) { const x = runs.get(n) || runs.set(n, { n, cur: 0, best: 0, at: 0, from: 0, bf: 0 }).get(n); if (!x.cur++) x.from = m.t; if (x.cur > x.best) { x.best = x.cur; x.at = m.t; x.bf = x.from; } }
+    for (const n of l) { const x = runs.get(n); if (x) x.cur = 0; }
+    if (!kn) continue;
+    if (k === 1) { const a = [w[0], l[0]].sort(), q = a.join("|"), x = pair.get(q) || pair.set(q, { a, n: 0, w: 0, l: 0, e: 0 }).get(q); x.n++; w[0] === a[0] ? x.w++ : x.l++; }
+    else for (const [s, won] of [[w, 1], [l, 0]]) for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) { const a = [s[i], s[j]].sort(), q = a.join("|"), x = pair.get(q) || pair.set(q, { a, n: 0, w: 0, l: 0, e: 0 }).get(q); x.n++; won ? x.w++ : x.l++; x.e += won ? p : 1 - p; }
+  }
+  const mn = REC.span === "all" ? 15 : 6, ps = [...pair.values()];
+  const out = { n: ms.length, top, both, ups: ups.sort((a, b) => a.p - b.p).slice(0, 8), runs: [...runs.values()].filter((x) => byName[x.n]).sort((a, b) => b.best - a.best).slice(0, 8), mn, pairs: k === 1 ? ps.sort((a, b) => b.n - a.n).slice(0, 8) : ps.filter((x) => x.n >= mn).map((x) => ({ ...x, edge: (x.w - x.e) / (x.n + 8) })).sort((a, b) => b.edge - a.edge).filter(((seen) => (x) => !x.a.some((n) => seen.has(n)) && x.a.forEach((n) => seen.add(n)) === undefined)(new Set())).slice(0, 8) };
+  RECC.set(key, out); return out;
+}
+function vRecords() {
+  if (!FULL) return loadingFull("every tracked match");
+  const R = records(), names = (l) => l.map(nameLink).join(", ");
+  const row = (i, big, main, sub, end = "") => `<div class="rec"><span class="i">${i + 1}</span><span class="b">${big}</span><div><div class="who">${main}</div><div class="mute">${sub}</div></div>${end}</div>`;
+  const card = (h, sp, rows, empty = "Nothing here yet for this mode and period.") => `<div class="card"><h3>${h} <span class="sp">${sp}</span></h3>${rows.join("") || `<div class="mute">${empty}</div>`}</div>`;
+  const rp = (x) => rpLink(replayOf(x.m.t, x.m.rs, x.m.bs));
+  const h = R.top[0];
+  return `${toolHead("The <span>record book</span>", "Biggest scores, upsets and streaks in every tracked ranked and event game.")}<section>
+  <div class="tools"><div class="seg">${[["3", "3v3"], ["2", "2v2"], ["1", "1v1"]].map(([k, l]) => `<button data-recmode="${k}" class="${REC.mode === k ? "on" : ""}">${l}</button>`).join("")}</div><div class="seg">${[["all", "All tracked"], ["week", "Past 7 days"], ["event", "Official events"]].map(([k, l]) => `<button data-recspan="${k}" class="${REC.span === k ? "on" : ""}">${l}</button>`).join("")}</div><span class="mute" style="margin-left:auto">${fmt(R.n)} games</span></div>
+  ${h ? `<div class="card rechero"><div class="big">${fmt(h.s)}</div><div><h3>Highest ${REC.mode === "1" ? "" : "alliance "}score</h3><div class="pn">${names(h.names)}</div><div class="mute">beat ${names(h.foes)} ${fmt(h.s)}–${fmt(h.a)} · ${whenT(h.m.t)}</div></div>${rp(h)}</div>` : ""}
+  <div class="recgrid">
+  ${card("Top scores", REC.mode === "1" ? "one driver" : "one alliance", R.top.slice(1).map((x, i) => row(i + 1, fmt(x.s), names(x.names), `vs ${names(x.foes)} (${fmt(x.a)}) · ${whenT(x.m.t)}`, rp(x))))}
+  ${card("Biggest upsets", "winner's chance by today's ratings", R.ups.map((x, i) => row(i, x.p < 0.01 ? "&lt;1%" : pct(x.p), names(x.names), `beat ${names(x.foes)} ${fmt(x.s)}–${fmt(x.a)} · ${whenT(x.m.t)}`, rp(x))))}
+  ${card("Longest win streaks", "tracked games in a row", R.runs.map((x, i) => row(i, x.best, nameLink(x.n), `${whenT(x.bf)}${whenT(x.bf) === whenT(x.at) ? "" : " – " + whenT(x.at)}`, x.cur === x.best ? '<span class="chip acc">Still going</span>' : "")))}
+  ${REC.mode === "1" ? card("Biggest rivalries", "most games against each other", R.pairs.map((x, i) => row(i, x.n, names(x.a), x.w === x.l ? `Level at ${x.w}-${x.l}` : `${esc(x.w > x.l ? x.a[0] : x.a[1])} leads ${Math.max(x.w, x.l)}-${Math.min(x.w, x.l)}`)))
+    : card("Best duos", `wins above expected per 100, ${R.mn}+ games`, R.pairs.map((x, i) => row(i, `${x.edge >= 0 ? "+" : "−"}${Math.abs(Math.round(x.edge * 100))}`, x.a.map(nameLink).join(" & "), `${x.w}-${x.l} together, expected ${pct(x.e / x.n)}`)))}
+  ${card("Best shootouts", "most points by both sides", R.both.map((x, i) => row(i, fmt(x.s + x.a), `${names(x.names)} <span class="dim">${fmt(x.s)}</span>`, `${x.s === x.a ? "tied" : "beat"} ${names(x.foes)} (${fmt(x.a)}) · ${whenT(x.m.t)}`, rp(x))))}
+  </div></section>
+  <p class="note">"Tracked" means games in this site's data: every official event match plus the recent frsim games of each driver, so older ranked games can be missing. Upset odds use today's ratings. Casual games are left out.</p>`;
+}
+
+/* ───────────────── Beat the model: call real past event matches ───────────────── */
+const CALL = (() => { const z = { n: 0, you: 0, model: 0, run: 0, best: 0, hist: [], hard: false }; try { return { ...z, ...JSON.parse(localStorage.getItem("scout-call")) }; } catch { return z; } })();
+let CQ = null, CPOOL = null;
+function callPool() {
+  if (CPOOL) return CPOOL; const out = [], add = (h, l, red, blue, s, at) => {
+    red = red.filter(Boolean); blue = blue.filter(Boolean);
+    if (!s || s[0] === s[1] || red.length !== blue.length || red.length < 2 || ![...red, ...blue].every((n) => byName[n])) return;
+    const p = winProb(red, blue); if (p > 0.85 || p < 0.15) return; // no walkovers
+    out.push({ ev: evTag(h), l, red, blue, s, at, p });
+  };
+  for (const h of OFFICIAL_H) {
+    for (const q of h.quals) add(h, "Qual " + q.n, q.red.filter((n) => !q.absent.includes(n)), q.blue.filter((n) => !q.absent.includes(n)), q.score, q.at || h.date);
+    for (const s of h.bracket) { const A = h.teams.find((t) => t.id === s.a), B = h.teams.find((t) => t.id === s.b); if (A && B) s.games.forEach((g, gi) => add(h, `${s.label || "Playoff"} game ${gi + 1}`, g.sides?.[0] || A.members.filter((n) => n !== A.bench), g.sides?.[1] || B.members.filter((n) => n !== B.bench), g.score, g.at || h.date)); }
+  }
+  return (CPOOL = out);
+}
+const callNext = () => { const p = callPool(); let q; do q = p[Math.floor(Math.random() * p.length)]; while (p.length > 1 && q === CQ?.q); CQ = q ? { q, pick: null } : null; };
+function callPick(side) {
+  if (!CQ || CQ.pick) return; const q = CQ.q, win = q.s[0] > q.s[1] ? "red" : "blue", mod = q.p >= 0.5 ? "red" : "blue", ok = side === win;
+  CQ.pick = side; CALL.n++; if (ok) CALL.you++; if (mod === win) CALL.model++; CALL.run = ok ? CALL.run + 1 : 0; CALL.best = Math.max(CALL.best, CALL.run); CALL.hist = [...CALL.hist, ok ? 1 : 0].slice(-20);
+  localStorage.setItem("scout-call", JSON.stringify(CALL)); render(); $("[data-callnext]")?.focus({ preventScroll: true });
+}
+function vCall() {
+  if (!FULL) return loadingFull("past event matches");
+  if (!CQ) callNext(); if (!CQ) return `<section><div class="empty"><h4>No past event matches yet</h4></div></section>`;
+  const { q, pick } = CQ, win = q.s[0] > q.s[1] ? "red" : "blue", mod = q.p >= 0.5 ? "red" : "blue", done = !!pick, ok = pick === win;
+  const side = (k, l, i) => `<div class="side ${k} call ${done ? (win === k ? "won" : "lost") : ""}"><h3>${l} alliance${done && win === k ? ` ${ic("trophy", 16)}` : ""}</h3>${q[k].map((n) => `<div class="cdr">${done ? nameLink(n) : `<span class="name">${esc(n)}</span>`}${CALL.hard && !done ? "" : scChip(byName[n].score)}</div>`).join("")}
+    ${done ? `<div class="cs">${fmt(q.s[i])}</div>` : `<button class="btn cbtn" data-callpick="${k}">${l} wins</button>`}</div>`;
+  const lead = CALL.you - CALL.model;
+  return `${toolHead("Beat <span>the model</span>", "Real matches from past official events. Pick the winner, then see what happened and what the model said.")}<section>
+  <div class="callbar"><div><b>${CALL.n ? pct(CALL.you / CALL.n) : "—"}</b>You<span>${CALL.you} of ${CALL.n}</span></div><div><b>${CALL.n ? pct(CALL.model / CALL.n) : "—"}</b>Model<span>${CALL.model} of ${CALL.n}</span></div><div><b>${CALL.run}</b>Streak<span>best ${CALL.best}</span></div>
+    <div class="ch">${CALL.hist.length ? `<div class="formstrip">${CALL.hist.map((x) => `<i class="${x ? "W" : "L"}"></i>`).join("")}</div>` : ""}<span>${!CALL.n ? "Make your first call" : lead > 0 ? `You're ${lead} ahead of the model` : lead < 0 ? `The model leads by ${-lead}` : "Level with the model"}</span></div></div>
+  <div class="tools" style="margin-top:18px"><span class="chip">${esc(q.ev)}</span>${done ? `<span class="chip">${esc(q.l)}</span>` : ""}<span class="mute">${whenT(q.at)}</span><span class="toggle ${CALL.hard ? "on" : ""}" data-callhard style="margin-left:auto"><i></i>Hide scout scores</span></div>
+  <div class="pred callgrid">${side("red", "Red", 0)}<div class="verdict">${done ? `<div class="who" style="color:var(--${ok ? "good" : "red"})">${ok ? "You called it" : "Not this time"}</div><div class="line"><span class="al-r">${fmt(q.s[0])}</span> <span class="dim">–</span> <span class="al-b">${fmt(q.s[1])}</span></div><div class="mute" style="font-size:13px;margin:10px 0 14px">The model gave ${mod} ${pct(Math.max(q.p, 1 - q.p))} and was ${mod === win ? "right" : "wrong"}.</div><button class="btn cnext" data-callnext>Next match</button><div style="margin-top:12px">${rpLink(replayOf(q.at, q.s[0], q.s[1]))}</div>` : `<div class="who mute">Who wins?</div><div class="mute" style="font-size:12.5px;margin-top:10px">No walkovers: the model gives both sides at least a 15% chance.</div>`}</div>${side("blue", "Blue", 1)}</div>
+  <p class="note" style="margin-top:20px"><span class="kbd">Keyboard: left arrow for red, right arrow for blue, Enter for the next match. </span>The model has an edge here: its ratings have already learned from these games. Your record is saved in this browser.${CALL.n ? ` <button class="rm" data-callreset>Reset my record</button>` : ""}</p></section>`;
+}
+
 function vMethod() {
   if (!FULL) return loadingFull("the event history behind the method notes");
   const L = { def: ["Defense", "How many points opponents score against you, vs what those opponents normally score (adjusted for their robots and partners). Holding a strong alliance under its usual total counts for you. frsim gives foul points to the other alliance, so fouls you give away show up here as points allowed. frsim's public data has no per-match foul breakdown, so they can't be split out further. Each match counts once (it used to count twice when it showed up in several players' histories), 0–0 abandoned games are left out, and a driver with only a few recent games is pulled toward typical, so one game where the opponents barely played can't make someone a top defender. Casual games don't count for defense at all, and neither do games where either side scored far off what was expected (someone AFK or not trying) or lopsided matchups (a stacked alliance against much weaker players), so a strong alliance beating new players doesn't make anyone a great defender."], sco: ["Adjusted scoring", "Points you put up per match, beyond what your teammates, your robot and the level of the opponents explain. Every alliance score is split into a base per robot for that mode (1v1, 2v2 and 3v3 each have their own), what each driver adds, what each of their robots normally adds (from 3v3 and every mode where the player's record names the robot), and how much each opponent normally holds teams down, all solved together over every match. Recent and event games count most."], own: ["Own scoring", "frsim's per-driver points in each official event, with recent events counting most. One bad early event fades out after a month."], rating: ["Ranked rating", "A blend of their ladders: 3v3 counts most, 2v2 a bit less, and 1v1 much less (its rating is also scaled down), since 1v1 skill doesn't carry over fully to team play."], opr: ["Match rating", "How much they add to their alliance's winning margin, solved match by match over every game we can see (official quals, playoffs and finals, community events and their latest frsim games). Rating the margin, not just points scored, accounts for who they played against. Each match counts by its own date, and 1v1s count a fifth as much as team games."], elo: ["Elo", "A rating that goes up or down after every match they play, in order, judged against how strong both sides were. Losing to a much stronger alliance (even by a lot) barely costs anything; beating one gains a lot. Half win/loss, half winning margin. Event games move it more, 1v1s less."], results: ["Tournament results", "Qual-ranking percentile and playoff depth in every official event, community tournament placings at a third of the weight, plus division wins and finals. Adjusted for opponents: a tough qual schedule lifts your rank, and a playoff exit to a much stronger alliance counts up to two places better. Recent tournaments count most."], win: ["Win rate (shown, not scored)", "Game by game over official events (1.5×), community events and their latest frsim matches, each weighted by its date; Only 3v3 matches count."], exp: ["Experience", "Lifetime REBUILT matches, hours played and events entered (official ones count double)."], form: ["Recent form (shown, not scored)", "Results of their latest 20 frsim matches, newest counted most, plus their 3v3 rating trend."] };
@@ -2752,7 +2932,7 @@ function openDriver(n) {
     <div><h2>${esc(f.name)} ${teamTag(f.team)} ${starBtn(f.name)}</h2>${oldNames(f.name).length ? `<div class="mute" style="font-size:12.5px;margin:-2px 0 4px">Formerly ${oldNames(f.name).map(esc).join(", ")}</div>` : ""}
       <div class="meta"><span class="sc ${tc}" style="height:22px;font-size:11px">${tn.toUpperCase()}</span>${inField ? `<span class="chip">#${f.fieldRank} of ${field.length} in this event</span>` : ""}<span class="chip">#${f.globalRank} of ${ALL.length} on frsim</span>${f.division ? `<span class="chip acc">${esc(titleCase(f.division))} division</span>` : ""}${f.entTeam && EV?.style === "bracket" ? `<span class="chip acc">${esc(f.entTeam.name)}</span>` : ""}${p.region ? `<span class="chip">${esc(p.region)}</span>` : ""}${p.title ? `<span class="chip gold">${esc(p.title)}</span>` : ""}<span class="chip">Data ${confBars(f.conf)}</span></div>
       <div class="meta">${rankBadge(f.r3, "3v3")}${rankBadge(f.r2, "2v2")}${rankBadge(f.r1, "1v1")}${f.outN ? `<span class="chip" title="Matches far below this driver's own normal, left out of their match rating, adjusted scoring and Elo">${f.outN} bad game${f.outN > 1 ? "s" : ""} left out</span>` : ""}</div>
-      <div class="meta">${f.name !== ME ? `<button class="btn sm" data-mesetname="${esc(f.name)}">This is me</button>` : '<span class="youtag" style="margin:0">YOU</span>'}<button class="btn sm" data-cmpadd="${esc(f.name)}">${CMP.includes(f.name) ? `${ic("check", 13)} In compare` : "+ Compare"}</button><button class="btn sm" data-bldadd="${esc(f.name)}">+ Alliance builder</button><button class="btn sm" data-predadd="red:${esc(f.name)}">+ Red in predictor</button><button class="btn sm" data-predadd="blue:${esc(f.name)}">+ Blue in predictor</button></div></div></div></div>
+      <div class="meta">${f.name !== ME ? `<button class="btn sm" data-mesetname="${esc(f.name)}">This is me</button>` : '<span class="youtag" style="margin:0">YOU</span>'}<button class="btn sm" data-cmpadd="${esc(f.name)}">${CMP.includes(f.name) ? `${ic("check", 13)} In compare` : "+ Compare"}</button><button class="btn sm" data-ptgo="${esc(f.name)}">Partners & rivals</button><button class="btn sm" data-bldadd="${esc(f.name)}">+ Alliance builder</button><button class="btn sm" data-predadd="red:${esc(f.name)}">+ Red in predictor</button><button class="btn sm" data-predadd="blue:${esc(f.name)}">+ Blue in predictor</button><button class="btn sm" data-copylink>Copy link</button></div></div></div></div>
   <div class="db">
     ${f.live && inField ? `<div class="card" style="border-color:var(--acc)"><h3>At ${esc(titleCase(cleanName(EV.name)))}${f.live.where ? " · " + esc(titleCase(f.live.where)) : ""}</h3><span class="mono" style="font-size:20px">Rank ${f.live.rank}/${f.live.of}</span> <span class="mute">· ${f.live.w}-${f.live.l}-${f.live.t} · ${fmt(f.live.avgRp, 2)} RP/m · ${fmt(f.live.avgOwn)} own pts</span></div>` : ""}
     <div class="metrics">
@@ -2811,6 +2991,7 @@ let NOSYNC = true;
 function syncURL(push) {
   if (NOSYNC) return;
   const q = new URLSearchParams({ v: view, e: EV ? EV.id : "all" }); if ($("#drawer").classList.contains("on") && DRAWER_N) q.set("p", DRAWER_N);
+  if (view === "partners" && PT.n) q.set("d", PT.n);
   const h = "#" + q; if (h !== location.hash) history[push ? "pushState" : "replaceState"](null, "", h);
 }
 const VIEWS = new Set([...EVVIEWS, ...MAIN.map((x) => x[0]).filter((k) => k !== "event")]);
@@ -2819,12 +3000,13 @@ function fromURL() {
   NOSYNC = true;
   if (e && e !== (EV ? EV.id : "all") && (e === "all" || EVENTS.some((x) => x.id === e))) setEvent(e);
   if (VIEWS.has(v)) view = v;
+  if (q.get("d") && byName[curName(q.get("d"))]) PT.n = curName(q.get("d"));
   render(); if (p && byName[curName(p)]) openDriver(p); else closeDriver();
   NOSYNC = false;
 }
 addEventListener("popstate", fromURL);
 // Anything clickable that isn't a real button can be reached and pressed from the keyboard.
-const keys = (root) => root.querySelectorAll("[data-p],[data-ev],[data-div],[data-divset],[data-robopen],.toggle").forEach((x) => { if (!/^(BUTTON|A|INPUT|SELECT|circle|g)$/i.test(x.tagName)) { x.tabIndex = 0; if (x.classList.contains("toggle")) { x.setAttribute("role", "switch"); x.setAttribute("aria-checked", x.classList.contains("on")); } } });
+const keys = (root) => root.querySelectorAll("[data-p],[data-ev],[data-div],[data-divset],[data-robopen],[data-ptsort],.toggle").forEach((x) => { if (!/^(BUTTON|A|INPUT|SELECT|circle|g)$/i.test(x.tagName)) { x.tabIndex = 0; if (x.classList.contains("toggle")) { x.setAttribute("role", "switch"); x.setAttribute("aria-checked", x.classList.contains("on")); } } });
 // Find a driver from anywhere ("/" or Ctrl+K)
 let FI = 0, FL = [];
 function drawFind() {
@@ -2858,6 +3040,7 @@ function after() {
   const rsc = document.querySelector("[data-robscope]"); if (rsc) rsc.onchange = () => { ROBSCOPE = rsc.value; localStorage.setItem("scout-robscope", ROBSCOPE); render(); };
   const ral = document.querySelector("[data-roballowed]"); if (ral) ral.onchange = () => { ROBALLOWED = ral.checked; render(); };
   const dp = $("#divpick"); if (dp) dp.onchange = () => { setDiv(dp.value); render(); };
+  const pi = $("#ptin"); if (pi) { pi.onfocus = () => pi.select(); pi.onchange = () => { const n = curName(pi.value.trim()); if (byName[n]) { PT.n = n; PT.all = false; render(); syncURL(true); } else pi.value = PT.n; }; }
   const ca = $("#cmpadd"); if (ca) ca.onchange = () => { const n = curName(ca.value.trim()); if (byName[n] && !CMP.includes(n) && CMP.length < 4) { CMP.push(n); save(); render(); $("#cmpadd")?.focus(); } };
   document.querySelectorAll("[data-bslot]").forEach((inp) => (inp.onchange = () => { const [a, i] = inp.dataset.bslot.split(":").map(Number), v = curName(inp.value.trim()); if (v && !byName[v]) return; BLD.als.forEach((al) => al.forEach((x, k) => x === v && (al[k] = ""))); BLD.als[a][i] = v; saveB(); render(); }));
   const bp = document.querySelector("[data-bpool]"); if (bp) bp.onchange = () => { BLD.pool = bp.value; saveB(); render(); };
@@ -2930,6 +3113,20 @@ document.addEventListener("click", (e) => {
   if ((el = t("[data-cmpadd]"))) { const n = el.dataset.cmpadd; if (!CMP.includes(n)) { if (CMP.length >= 4) CMP.shift(); CMP.push(n); save(); } closeDriver(); return go("compare"); }
   if ((el = t("[data-predadd]"))) { const [k, ...rest] = el.dataset.predadd.split(":"); predAdd(k, rest.join(":")); closeDriver(); return go("predict"); }
   if ((el = t("[data-predteam]"))) { const tm = EV.entrants.find((x) => x.id === el.dataset.predteam); const k = PRED.red.some((n) => byName[n]) && !PRED.blue.some((n) => byName[n]) ? "blue" : "red"; PRED[k] = [...tm.members.slice(0, 3), "", "", ""].slice(0, 3); save(); return go("predict"); }
+  if ((el = t("[data-ptgo]"))) { PT.n = el.dataset.ptgo; PT.all = false; closeDriver(); return go("partners"); }
+  if ((el = t("[data-ptn]"))) { PT.n = el.dataset.ptn; PT.all = false; render(); return syncURL(true); }
+  if ((el = t("[data-ptmode]"))) { PT.mode = el.dataset.ptmode; return render(); }
+  if ((el = t("[data-pttab]"))) { PT.tab = el.dataset.pttab; PT.all = false; return render(); }
+  if ((el = t("[data-ptsort]"))) { PT.sort = el.dataset.ptsort; return render(); }
+  if (t("[data-ptall]")) { PT.all = true; return render(); }
+  if ((el = t("[data-ptbuild]"))) { const two = el.dataset.ptbuild.split("|"); BLD.als.forEach((al) => al.forEach((x, i) => two.includes(x) && (al[i] = ""))); BLD.als[0] = [...two, ""]; saveB(); return go("builder"); }
+  if ((el = t("[data-recmode]"))) { REC.mode = el.dataset.recmode; return render(); }
+  if ((el = t("[data-recspan]"))) { REC.span = el.dataset.recspan; return render(); }
+  if ((el = t("[data-callpick]"))) return callPick(el.dataset.callpick);
+  if (t("[data-callnext]")) { callNext(); return render(); }
+  if (t("[data-callhard]")) { CALL.hard = !CALL.hard; localStorage.setItem("scout-call", JSON.stringify(CALL)); return render(); }
+  if (t("[data-callreset]")) { Object.assign(CALL, { n: 0, you: 0, model: 0, run: 0, best: 0, hist: [] }); localStorage.setItem("scout-call", JSON.stringify(CALL)); return render(); }
+  if ((el = t("[data-copylink]"))) { const b = el; navigator.clipboard?.writeText(location.href).then(() => (b.textContent = "Link copied"), () => (b.textContent = "Copy failed")); return; }
   if (t("[data-predswap]")) { [PRED.red, PRED.blue] = [PRED.blue, PRED.red]; save(); return render(); }
   if (t("[data-predclear]")) { PRED.red = ["", "", ""]; PRED.blue = ["", "", ""]; save(); return render(); }
   if ((el = t("[data-p]"))) return openDriver(el.dataset.p);
@@ -2939,6 +3136,7 @@ document.addEventListener("keydown", (e) => {
   const typing = e.target.matches?.("input,select,textarea");
   if (e.key === "Escape") return $("#finder").classList.contains("on") ? closeFind() : closeDriver();
   if ((e.key === "/" && !typing) || (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey))) { e.preventDefault(); return openFind(); }
+  if (view === "call" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !$("#drawer").classList.contains("on") && !$("#finder").classList.contains("on") && /^Arrow(Left|Right)$/.test(e.key) && CQ && !CQ.pick) { e.preventDefault(); return callPick(e.key === "ArrowLeft" ? "red" : "blue"); }
   if ((e.key === "Enter" || e.key === " ") && e.target.tabIndex === 0 && !typing && !/^(BUTTON|A|SUMMARY)$/.test(e.target.tagName)) { e.preventDefault(); return e.target.click(); }
   if (e.key === "Tab") { const box = $("#finder").classList.contains("on") ? $("#finder") : $("#drawer").classList.contains("on") ? $("#drawer") : null; if (!box) return; const f = [...box.querySelectorAll("button,a[href],input,select,summary,[tabindex='0']")].filter((x) => x.offsetParent); if (!f.length) return; const a = f[0], z = f[f.length - 1]; if (!box.contains(document.activeElement)) { e.preventDefault(); a.focus(); } else if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
 });
